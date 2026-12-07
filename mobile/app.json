@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "CaisterPlayz",
+    "slug": "caisterplayz-drop-atlas",
+    "scheme": "caisterplayz",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#060A11",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#060A11"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.caisterplayz.dropatlas",
+      "buildNumber": "1",
+      "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "CaisterPlayz lets you capture photos to attach to your Fortnite and Roblox Atlas Beacons.",
+        "NSPhotoLibraryUsageDescription": "CaisterPlayz accesses your photo library so you can attach real Fortnite and Roblox screenshots to your Atlas Beacons.",
+        "LSApplicationQueriesSchemes": [
+          "roblox"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.caisterplayz.dropatlas",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#060A11"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "experiments": {
+      "baseUrl": "/CaisterPlayz"
+    },
+    "plugins": [
+      "expo-apple-authentication",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow CaisterPlayz to access your photos to attach real Fortnite and Roblox screenshots to your Beacons.",
+          "cameraPermission": "Allow CaisterPlayz to use your camera to capture images for your Beacons."
+        }
+      ]
+    ]
+  }
+}

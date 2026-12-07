@@ -1,0 +1,866 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { api } from '../services/api';
+import { resolveMediaUrl } from '../config';
+import { Beacon, Transmission, UserProfile } from '../types';
+import {
+  COLORS,
+  formatCompactNumber,
+  formatRelativeTime,
+  realmAccent,
+  SIGNAL_META,
+} from '../theme/tokens';
+
+interface Props {
+  beaconId: string | null;
+  currentUser: UserProfile | null;
+  onClose: () => void;
+  onRequireAuth: () => void;
+  onBeaconUpdated: (beacon: Beacon) => void;
+  onBeaconDeleted: (beaconId: string) => void;
+}
+
+export function BeaconDossierModal({
+  beaconId,
+  currentUser,
+  onClose,
+  onRequireAuth,
+  onBeaconUpdated,
+  onBeaconDeleted,
+}: Props) {
+  const [beacon, setBeacon] = useState<Beacon | null>(null);
+  const [transmissions, setTransmissions] = useState<Transmission[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [radioText, setRadioText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!beaconId) {
+      setBeacon(null);
+      setTransmissions([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setStatusMsg(null);
+    api
+      .getBeacon(beaconId)
+      .then((res) => {
+        if (!active) return;
+        setBeacon(res.beacon);
+        setTransmissions(res.transmissions);
+      })
+      .catch((err: Error) => {
+        if (active) setStatusMsg(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [beaconId]);
+
+  const handleFlare = async () => {
+    if (!currentUser) return onRequireAuth();
+    if (!beacon) return;
+    try {
+      const res = await api.toggleFlare(beacon.id);
+      setBeacon(res.beacon);
+      onBeaconUpdated(res.beacon);
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    }
+  };
+
+  const handleSquadToggle = async () => {
+    if (!currentUser) return onRequireAuth();
+    if (!beacon) return;
+    try {
+      const res = await api.toggleSquad(beacon.id, 'Ready to drop');
+      setBeacon(res.beacon);
+      onBeaconUpdated(res.beacon);
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    }
+  };
+
+  const handleSendRadio = async () => {
+    if (!currentUser) return onRequireAuth();
+    if (!beacon || !radioText.trim()) return;
+    setSending(true);
+    try {
+      const res = await api.sendTransmission(beacon.id, radioText.trim());
+      setTransmissions((prev) => [...prev, res.transmission]);
+      setRadioText('');
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!beacon) return;
+    try {
+      await api.deleteBeacon(beacon.id);
+      onBeaconDeleted(beacon.id);
+      onClose();
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    }
+  };
+
+  const handleReport = async () => {
+    if (!currentUser) return onRequireAuth();
+    if (!beacon) return;
+    try {
+      await api.report('beacon', beacon.id, 'Reported from CaisterPlayz Dossier');
+      setStatusMsg('Report recorded. Thank you for keeping CaisterPlayz safe.');
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    }
+  };
+
+  const handleBlockAuthor = async () => {
+    if (!currentUser) return onRequireAuth();
+    if (!beacon?.author) return;
+    try {
+      await api.blockUser(beacon.author.id);
+      onBeaconDeleted(beacon.id);
+      onClose();
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    }
+  };
+
+  const handleLaunchRoblox = async () => {
+    if (!beacon?.roblox) return;
+    const { deepLinkUrl, webUrl } = beacon.roblox;
+    if (Platform.OS !== 'web') {
+      const supported = await Linking.canOpenURL(deepLinkUrl).catch(() => false);
+      if (supported) {
+        await Linking.openURL(deepLinkUrl);
+        return;
+      }
+    }
+    await Linking.openURL(webUrl).catch(() => {
+      Alert.alert('Roblox Link', webUrl);
+    });
+  };
+
+  const meta = beacon ? SIGNAL_META[beacon.signalType] || SIGNAL_META.squad_call : SIGNAL_META.squad_call;
+  const accent = beacon ? realmAccent(beacon.realm) : COLORS.fortnite;
+  const isOwner = Boolean(currentUser && beacon?.author?.id === currentUser.id);
+
+  return (
+    <Modal visible={Boolean(beaconId)} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.backdrop}
+      >
+        <View style={[styles.sheet, { borderColor: accent }]}>
+          <View style={styles.header}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.eyebrow, { color: meta.color }]}>
+                {beacon ? `${beacon.realm.toUpperCase()} · ${meta.label.toUpperCase()}` : 'LOADING DOSSIER'}
+              </Text>
+              <Text style={styles.title} numberOfLines={2}>
+                {beacon?.title || 'Syncing live beacon...'}
+              </Text>
+            </View>
+            <Pressable onPress={onClose} style={styles.closeBtn}>
+              <Ionicons name="close" size={20} color={COLORS.textMuted} />
+            </Pressable>
+          </View>
+
+          {loading || !beacon ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator size="large" color={COLORS.fortnite} />
+            </View>
+          ) : (
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+              {/* Coordinate & Author Strip */}
+              <View style={styles.metaStrip}>
+                <View style={styles.authorBox}>
+                  {beacon.author?.robloxAvatarUrl ? (
+                    <Image
+                      source={{ uri: beacon.author.robloxAvatarUrl }}
+                      style={styles.avatar}
+                    />
+                  ) : (
+                    <View style={[styles.avatarFallback, { borderColor: accent }]}>
+                      <Text style={[styles.avatarInitial, { color: accent }]}>
+                        {(beacon.author?.displayName || 'C')[0].toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                  <View>
+                    <Text style={styles.authorName}>
+                      {beacon.author?.displayName || 'Unknown'} @{beacon.author?.callsign}
+                    </Text>
+                    <Text style={styles.authorSub}>
+                      {beacon.sectorLabel || 'Atlas Drop'} · {formatRelativeTime(beacon.createdAt)}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.coordTag}>
+                  <Text style={styles.coordText}>
+                    {(beacon.mapX * 100).toFixed(0)}·{(beacon.mapY * 100).toFixed(0)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Brief */}
+              <Text style={styles.briefText}>{beacon.brief}</Text>
+
+              {/* Real Uploaded Screenshot */}
+              {!!beacon.mediaUrl && (
+                <Image
+                  source={{ uri: resolveMediaUrl(beacon.mediaUrl) }}
+                  style={styles.mediaImg}
+                  resizeMode="cover"
+                />
+              )}
+
+              {/* Fortnite Live Attachment */}
+              {beacon.fortnite &&
+                (beacon.fortnite.islandCode || beacon.fortnite.cosmeticName) && (
+                  <View style={styles.gameCard}>
+                    {!!beacon.fortnite.cosmeticImage && (
+                      <Image
+                        source={{ uri: beacon.fortnite.cosmeticImage }}
+                        style={styles.cosmeticImg}
+                      />
+                    )}
+                    <View style={{ flex: 1, gap: 4 }}>
+                      {!!beacon.fortnite.cosmeticName && (
+                        <>
+                          <Text style={styles.gameCardEyebrow}>FORTNITE LOADOUT PIN</Text>
+                          <Text style={styles.gameCardTitle}>{beacon.fortnite.cosmeticName}</Text>
+                          <Text style={styles.gameCardSub}>{beacon.fortnite.cosmeticRarity}</Text>
+                        </>
+                      )}
+                      {!!beacon.fortnite.islandCode && (
+                        <View style={styles.codePill}>
+                          <Ionicons name="planet" size={14} color={COLORS.fortnite} />
+                          <Text style={styles.codeText}>
+                            ISLAND CODE: {beacon.fortnite.islandCode}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                )}
+
+              {/* Roblox Live Experience Card */}
+              {beacon.roblox && (
+                <View style={styles.rbxCard}>
+                  {!!beacon.roblox.gameBanner && (
+                    <Image
+                      source={{ uri: beacon.roblox.gameBanner }}
+                      style={styles.rbxBanner}
+                      resizeMode="cover"
+                    />
+                  )}
+                  <View style={styles.rbxBody}>
+                    <View style={styles.rbxTop}>
+                      {!!beacon.roblox.gameIcon && (
+                        <Image source={{ uri: beacon.roblox.gameIcon }} style={styles.rbxIcon} />
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rbxTitle} numberOfLines={1}>
+                          {beacon.roblox.gameName}
+                        </Text>
+                        <Text style={styles.gameCardSub}>
+                          by {beacon.roblox.creatorName} · Place #{beacon.roblox.placeId}
+                        </Text>
+                        <Text style={styles.rbxStats}>
+                          {formatCompactNumber(beacon.roblox.playing)} playing ·{' '}
+                          {formatCompactNumber(beacon.roblox.visits)} visits
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable onPress={handleLaunchRoblox} style={styles.launchRbxBtn}>
+                      <Ionicons name="play" size={15} color="#FFF" />
+                      <Text style={styles.launchRbxText}>LAUNCH LIVE IN ROBLOX</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+
+              {/* Action Row: Flare + Squad Drop-In */}
+              <View style={styles.actionRow}>
+                <Pressable
+                  onPress={handleFlare}
+                  style={[
+                    styles.actionBtn,
+                    beacon.viewerFlared && {
+                      borderColor: COLORS.fortniteGold,
+                      backgroundColor: 'rgba(250, 204, 21, 0.16)',
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={beacon.viewerFlared ? 'flame' : 'flame-outline'}
+                    size={18}
+                    color={beacon.viewerFlared ? COLORS.fortniteGold : COLORS.text}
+                  />
+                  <Text style={styles.actionBtnText}>
+                    BOOST ({beacon.flareCount})
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleSquadToggle}
+                  style={[
+                    styles.actionBtn,
+                    styles.squadActionBtn,
+                    {
+                      backgroundColor: beacon.viewerInSquad ? COLORS.surfaceHighlight : accent,
+                      borderColor: accent,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={beacon.viewerInSquad ? 'checkmark-circle' : 'people'}
+                    size={18}
+                    color={
+                      beacon.viewerInSquad
+                        ? accent
+                        : beacon.realm === 'fortnite'
+                        ? '#060A11'
+                        : '#FFF'
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.actionBtnText,
+                      {
+                        color: beacon.viewerInSquad
+                          ? accent
+                          : beacon.realm === 'fortnite'
+                          ? '#060A11'
+                          : '#FFF',
+                      },
+                    ]}
+                  >
+                    {beacon.viewerInSquad
+                      ? `IN SQUAD (${beacon.squadMembers.length}/${beacon.squadMax})`
+                      : `JOIN SQUAD (${beacon.squadMembers.length}/${beacon.squadMax})`}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {/* Squad Slots Visualization */}
+              <View style={styles.sectionBox}>
+                <Text style={styles.sectionTitle}>
+                  SQUAD ROSTER ({beacon.squadMembers.length}/{beacon.squadMax})
+                </Text>
+                <View style={styles.squadGrid}>
+                  {beacon.squadMembers.map((m, idx) => (
+                    <View key={m.userId} style={styles.squadSlotFilled}>
+                      <Text style={styles.slotIndex}>#{idx + 1}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.slotName}>{m.displayName}</Text>
+                        <Text style={styles.slotMeta}>
+                          @{m.callsign}
+                          {m.epicName ? ` · Epic: ${m.epicName}` : ''}
+                          {m.robloxUsername ? ` · RBX: ${m.robloxUsername}` : ''}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                  {Array.from({
+                    length: Math.max(0, Math.min(4, beacon.squadMax - beacon.squadMembers.length)),
+                  }).map((_, i) => (
+                    <View key={`open-${i}`} style={styles.squadSlotOpen}>
+                      <Text style={styles.slotOpenText}>OPEN SQUAD SLOT</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              {/* Comments */}
+              <View style={styles.sectionBox}>
+                <Text style={styles.sectionTitle}>
+                  COMMENTS ({transmissions.length})
+                </Text>
+                {transmissions.length === 0 ? (
+                  <Text style={styles.emptyRadio}>
+                    No comments yet. Be the first to reply!
+                  </Text>
+                ) : (
+                  <View style={{ gap: 8 }}>
+                    {transmissions.map((t) => (
+                      <View key={t.id} style={styles.radioMsg}>
+                        <View style={styles.radioHeader}>
+                          <Text style={[styles.radioAuthor, { color: accent }]}>
+                            @{t.author.callsign}
+                          </Text>
+                          <Text style={styles.radioTime}>{formatRelativeTime(t.createdAt)}</Text>
+                        </View>
+                        <Text style={styles.radioBody}>{t.body}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                <View style={styles.radioInputRow}>
+                  <TextInput
+                    style={styles.radioInput}
+                    value={radioText}
+                    onChangeText={setRadioText}
+                    placeholder="Write a comment..."
+                    placeholderTextColor={COLORS.textDim}
+                    onSubmitEditing={handleSendRadio}
+                  />
+                  <Pressable
+                    onPress={handleSendRadio}
+                    disabled={sending}
+                    style={[styles.sendBtn, { backgroundColor: accent }]}
+                  >
+                    {sending ? (
+                      <ActivityIndicator size="small" color="#060A11" />
+                    ) : (
+                      <Ionicons
+                        name="send"
+                        size={16}
+                        color={beacon.realm === 'fortnite' ? '#060A11' : '#FFF'}
+                      />
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+
+              {statusMsg && <Text style={styles.statusText}>{statusMsg}</Text>}
+
+              {/* Safety / Owner Controls (Apple App Store Guideline 1.2) */}
+              <View style={styles.safetyRow}>
+                {isOwner ? (
+                  <Pressable onPress={handleDelete} style={styles.dangerBtn}>
+                    <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
+                    <Text style={styles.dangerText}>DELETE POST</Text>
+                  </Pressable>
+                ) : (
+                  <>
+                    <Pressable onPress={handleReport} style={styles.safetyBtn}>
+                      <Ionicons name="flag-outline" size={14} color={COLORS.textMuted} />
+                      <Text style={styles.safetyText}>REPORT</Text>
+                    </Pressable>
+                    <Pressable onPress={handleBlockAuthor} style={styles.safetyBtn}>
+                      <Ionicons name="ban-outline" size={14} color={COLORS.danger} />
+                      <Text style={[styles.safetyText, { color: COLORS.danger }]}>BLOCK USER</Text>
+                    </Pressable>
+                  </>
+                )}
+              </View>
+            </ScrollView>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 14, 0.86)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1.5,
+    maxHeight: '92%',
+    paddingBottom: 24,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 18,
+    gap: 12,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+  },
+  eyebrow: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+  },
+  title: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '900',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingWrap: {
+    height: 240,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    padding: 18,
+    gap: 14,
+  },
+  metaStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  authorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.bg,
+  },
+  avatarFallback: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  authorName: {
+    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  authorSub: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  coordTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  coordText: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  briefText: {
+    color: '#E2E8F0',
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  mediaImg: {
+    width: '100%',
+    height: 200,
+    borderRadius: 14,
+    backgroundColor: COLORS.bg,
+  },
+  gameCard: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.25)',
+    alignItems: 'center',
+  },
+  cosmeticImg: {
+    width: 68,
+    height: 68,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  gameCardEyebrow: {
+    color: COLORS.fortnite,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  gameCardTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  gameCardSub: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+  },
+  codePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: COLORS.fortniteGlow,
+  },
+  codeText: {
+    color: COLORS.fortnite,
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  rbxCard: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 46, 99, 0.35)',
+  },
+  rbxBanner: {
+    width: '100%',
+    height: 130,
+  },
+  rbxBody: {
+    padding: 12,
+    gap: 10,
+  },
+  rbxTop: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+  },
+  rbxIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+  },
+  rbxTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  rbxStats: {
+    color: COLORS.roblox,
+    fontSize: 11,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  launchRbxBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.roblox,
+    borderRadius: 10,
+    paddingVertical: 10,
+  },
+  launchRbxText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    backgroundColor: COLORS.bg,
+  },
+  squadActionBtn: {
+    flex: 1,
+  },
+  actionBtnText: {
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  sectionBox: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 10,
+  },
+  sectionTitle: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  squadGrid: {
+    gap: 8,
+  },
+  squadSlotFilled: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  slotIndex: {
+    color: COLORS.fortniteGold,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  slotName: {
+    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  slotMeta: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+  },
+  squadSlotOpen: {
+    padding: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
+  slotOpenText: {
+    color: COLORS.textDim,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  emptyRadio: {
+    color: COLORS.textDim,
+    fontSize: 12,
+    fontStyle: 'italic',
+  },
+  radioMsg: {
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceElevated,
+    gap: 3,
+  },
+  radioHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  radioAuthor: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  radioTime: {
+    color: COLORS.textDim,
+    fontSize: 10,
+  },
+  radioBody: {
+    color: COLORS.text,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  radioInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  radioInput: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: COLORS.text,
+    fontSize: 13,
+  },
+  sendBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusText: {
+    color: COLORS.fortniteGold,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  safetyRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    paddingTop: 4,
+  },
+  safetyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: COLORS.bg,
+  },
+  safetyText: {
+    color: COLORS.textMuted,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  dangerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.4)',
+    backgroundColor: 'rgba(239,68,68,0.1)',
+  },
+  dangerText: {
+    color: COLORS.danger,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+});

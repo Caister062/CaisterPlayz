@@ -22,6 +22,7 @@ import { COLORS, formatCompactNumber, formatRelativeTime } from '../theme/tokens
 interface Props {
   user: UserProfile | null;
   announcement: GlobalAnnouncement | null;
+  initialTab?: 'chat' | 'polls' | 'admin';
   onAnnouncementChanged: (a: GlobalAnnouncement | null) => void;
   onRequireAuth: () => void;
 }
@@ -29,10 +30,15 @@ interface Props {
 export function CommunityScreen({
   user,
   announcement,
+  initialTab = 'chat',
   onAnnouncementChanged,
   onRequireAuth,
 }: Props) {
-  const [subTab, setSubTab] = useState<'chat' | 'polls' | 'admin'>('chat');
+  const [subTab, setSubTab] = useState<'chat' | 'polls' | 'admin'>(initialTab);
+
+  useEffect(() => {
+    setSubTab(initialTab);
+  }, [initialTab]);
   const [messages, setMessages] = useState<GlobalChatMessage[]>([]);
   const [polls, setPolls] = useState<CommunityPoll[]>([]);
   const [chatInput, setChatInput] = useState('');

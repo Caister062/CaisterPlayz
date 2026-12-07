@@ -17,6 +17,7 @@ import {
   UserProfile,
 } from './src/types';
 import { COLORS, realmAccent, realmGradient } from './src/theme/tokens';
+import { isAdminCallsign } from './src/utils/moderation';
 import { AtlasScreen } from './src/screens/AtlasScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
 import { CommandProfileScreen } from './src/screens/CommandProfileScreen';
@@ -30,6 +31,7 @@ type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('atlas');
+  const [communitySubTab, setCommunitySubTab] = useState<'chat' | 'polls' | 'admin'>('chat');
   const [realm, setRealm] = useState<Realm>('fortnite');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [health, setHealth] = useState<ServerHealth | null>(null);
@@ -162,21 +164,38 @@ export default function App() {
             </View>
           </View>
 
-          <Pressable
-            onPress={() => (user ? setTab('command') : setAuthVisible(true))}
-            style={[styles.operatorBtn, { borderColor: accent }]}
-          >
-            <View style={styles.operatorInner}>
-              <Ionicons
-                name={user ? 'shield-checkmark' : 'person-add'}
-                size={13}
-                color={accent}
-              />
-              <Text style={[styles.operatorText, { color: accent }]} numberOfLines={1}>
-                {user ? `@${user.callsign.toUpperCase()}` : 'SIGN IN'}
-              </Text>
-            </View>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {isAdminCallsign(user?.callsign) && (
+              <Pressable
+                onPress={() => {
+                  setCommunitySubTab('admin');
+                  setTab('community');
+                }}
+                style={[styles.operatorBtn, { borderColor: COLORS.fortnite, backgroundColor: COLORS.fortnite }]}
+              >
+                <View style={styles.operatorInner}>
+                  <Ionicons name="shield-checkmark" size={13} color="#030407" />
+                  <Text style={[styles.operatorText, { color: '#030407' }]}>ADMIN</Text>
+                </View>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={() => (user ? setTab('command') : setAuthVisible(true))}
+              style={[styles.operatorBtn, { borderColor: accent }]}
+            >
+              <View style={styles.operatorInner}>
+                <Ionicons
+                  name={user ? 'shield-checkmark' : 'person-add'}
+                  size={13}
+                  color={accent}
+                />
+                <Text style={[styles.operatorText, { color: accent }]} numberOfLines={1}>
+                  {user ? `@${user.callsign.toUpperCase()}` : 'SIGN IN'}
+                </Text>
+              </View>
+            </Pressable>
+          </View>
         </View>
 
         {/* GLOBAL ANNOUNCEMENT BANNER (Posted by Admin @caister_fn) */}
@@ -240,6 +259,7 @@ export default function App() {
             <CommunityScreen
               user={user}
               announcement={announcement}
+              initialTab={communitySubTab}
               onAnnouncementChanged={setAnnouncement}
               onRequireAuth={() => setAuthVisible(true)}
             />

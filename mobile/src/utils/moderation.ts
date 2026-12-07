@@ -72,5 +72,6 @@ export function assertCleanText(text: string, label = 'Message'): void {
 }
 
 export function isAdminCallsign(callsign?: string | null): boolean {
-  return String(callsign || '').trim().toLowerCase() === 'caister_fn';
+  const cleaned = String(callsign || '').trim().replace(/^@+/, '').toLowerCase();
+  return cleaned === 'caister_fn';
 }

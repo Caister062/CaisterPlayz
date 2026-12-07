@@ -20,11 +20,12 @@ import { COLORS, realmAccent, realmGradient } from './src/theme/tokens';
 import { AtlasScreen } from './src/screens/AtlasScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
 import { CommandProfileScreen } from './src/screens/CommandProfileScreen';
+import { SpotlightDeckScreen } from './src/screens/SpotlightDeckScreen';
 import { AuthGateModal } from './src/components/AuthGateModal';
 import { DropComposerModal } from './src/components/DropComposerModal';
 import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 
-type Tab = 'atlas' | 'radar' | 'command';
+type Tab = 'atlas' | 'deck' | 'radar' | 'command';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('atlas');
@@ -192,6 +193,28 @@ export default function App() {
             />
           )}
 
+          {tab === 'deck' && (
+            <SpotlightDeckScreen
+              beacons={beacons}
+              fortniteNews={fortniteNews}
+              fortniteShop={fortniteShop}
+              onOpenBeacon={setActiveBeaconId}
+              onDropWithPreload={(preload) => {
+                setRealm(preload.realm);
+                setTab('atlas');
+                handleRequestDeploy(preload);
+              }}
+              onOpenNewPost={() =>
+                handleRequestDeploy({
+                  realm,
+                  mapX: 0.5,
+                  mapY: 0.5,
+                  sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
+                })
+              }
+            />
+          )}
+
           {tab === 'radar' && (
             <RadarScreen
               onDropWithPreload={(preload) => {
@@ -229,6 +252,20 @@ export default function App() {
                 />
                 <Text style={[styles.dockLabel, tab === 'atlas' && { color: accent }]}>
                   MAP
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTab('deck')}
+                style={[styles.dockItem, tab === 'deck' && styles.dockItemActive]}
+              >
+                <Ionicons
+                  name={tab === 'deck' ? 'albums' : 'albums-outline'}
+                  size={19}
+                  color={tab === 'deck' ? accent : COLORS.textMuted}
+                />
+                <Text style={[styles.dockLabel, tab === 'deck' && { color: accent }]}>
+                  PLAY DECK
                 </Text>
               </Pressable>
 

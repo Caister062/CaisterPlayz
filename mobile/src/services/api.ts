@@ -353,7 +353,38 @@ export const api = {
   },
 
   uploadImage: async (asset: { uri: string }) => {
-    return { url: asset.uri };
+    const uri = asset.uri;
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      // Convert blob/data URL into a compact persistent JPEG data URL so it survives page reloads in localStorage
+      const dataUrl = await new Promise<string>((resolve) => {
+        const img = new window.Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const maxDim = 960;
+          let w = img.naturalWidth || img.width || 640;
+          let h = img.naturalHeight || img.height || 640;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          } else {
+            resolve(uri);
+          }
+        };
+        img.onerror = () => resolve(uri);
+        img.src = uri;
+      });
+      return { url: dataUrl };
+    }
+    return { url: uri };
   },
 
   listBeacons: async (realm?: Realm, signalType?: SignalType | 'all') => {

@@ -30,6 +30,14 @@ export function getWsUrl(): string {
 
 export function resolveMediaUrl(url?: string | null): string {
   if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:') ||
+    url.startsWith('file:')
+  ) {
+    return url;
+  }
   return `${getApiBaseUrl()}${url.startsWith('/') ? '' : '/'}${url}`;
 }

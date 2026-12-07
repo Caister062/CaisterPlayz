@@ -157,13 +157,22 @@ export default function App() {
               setCommunitySubTab('chat');
               setTab('community');
             }}
-            style={styles.globalAnnounceBar}
+            style={({ pressed }) => [styles.globalAnnounceBar, pressed && { opacity: 0.9 }]}
           >
-            <Ionicons name="megaphone" size={14} color="#05070A" />
-            <Text style={styles.globalAnnounceText} numberOfLines={1}>
-              @{announcement.authorCallsign}: {announcement.message}
-            </Text>
-            <Text style={styles.globalAnnounceReply}>REPLY →</Text>
+            <View style={styles.globalAnnounceCenter}>
+              <View style={styles.globalBadge}>
+                <Ionicons name="megaphone" size={11} color="#05070A" />
+                <Text style={styles.globalBadgeText}>ANNOUNCEMENT</Text>
+              </View>
+              <Text style={styles.globalAnnounceText} numberOfLines={1}>
+                <Text style={styles.globalAnnounceAuthor}>@{announcement.authorCallsign}</Text>
+                {'  ·  '}
+                {announcement.message}
+              </Text>
+              <View style={styles.globalReplyPill}>
+                <Text style={styles.globalAnnounceReply}>REPLY →</Text>
+              </View>
+            </View>
           </Pressable>
         )}
 
@@ -551,24 +560,61 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgDeep,
   },
   globalAnnounceBar: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    backgroundColor: '#0A1016',
+    borderBottomWidth: 2,
+    borderBottomColor: COLORS.fortnite,
+  },
+  globalAnnounceCenter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 7,
+    justifyContent: 'center',
+    gap: 12,
+    maxWidth: 960,
+    width: '100%',
+  },
+  globalBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: COLORS.fortnite,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    transform: [{ skewX: '-10deg' }],
+  },
+  globalBadgeText: {
+    color: '#05070A',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1,
+    transform: [{ skewX: '10deg' }],
   },
   globalAnnounceText: {
-    flex: 1,
-    color: '#05070A',
-    fontSize: 12,
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  globalAnnounceAuthor: {
+    color: COLORS.fortnite,
     fontWeight: '900',
   },
+  globalReplyPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: COLORS.fortnite,
+    backgroundColor: 'rgba(217, 255, 0, 0.1)',
+  },
   globalAnnounceReply: {
-    color: '#05070A',
+    color: COLORS.fortnite,
     fontSize: 10,
     fontWeight: '900',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
   topBar: {
     flexDirection: 'row',

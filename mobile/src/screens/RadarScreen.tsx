@@ -271,7 +271,7 @@ export function RadarScreen({ onDropWithPreload }: Props) {
                           resizeMode="cover"
                         />
                         <View style={styles.priceBadge}>
-                          <Text style={styles.priceText}>{item.finalPrice} VB</Text>
+                          <Text style={styles.priceText}>{formatCompactNumber(item.finalPrice)} VB</Text>
                         </View>
                       </LinearGradient>
 

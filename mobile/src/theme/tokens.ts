@@ -176,10 +176,13 @@ export function findNearestRobloxSector(mapX: number, mapY: number): RobloxSecto
 
 export function formatCompactNumber(n?: number | null): string {
   if (typeof n !== 'number' || Number.isNaN(n)) return '0';
-  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`;
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return String(n);
+  const abs = Math.abs(n);
+  const trim = (val: number) => val.toFixed(1).replace(/\.0$/, '');
+  if (abs >= 1_000_000_000_000) return `${trim(n / 1_000_000_000_000)}T`;
+  if (abs >= 1_000_000_000) return `${trim(n / 1_000_000_000)}B`;
+  if (abs >= 1_000_000) return `${trim(n / 1_000_000)}M`;
+  if (abs >= 1_000) return `${trim(n / 1_000)}K`;
+  return String(Math.round(n));
 }
 
 export function formatRelativeTime(iso: string): string {

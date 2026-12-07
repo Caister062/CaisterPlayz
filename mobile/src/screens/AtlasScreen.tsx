@@ -340,20 +340,20 @@ export function AtlasScreen({
                 </Text>
                 <View style={styles.matrixGrid}>
                   <View style={styles.matrixCell}>
-                    <Text style={[styles.matrixNum, { color: COLORS.fortnite }]}>{fnCount}</Text>
+                    <Text style={[styles.matrixNum, { color: COLORS.fortnite }]}>{formatCompactNumber(fnCount)}</Text>
                     <Text style={styles.matrixLbl}>FORTNITE POSTS</Text>
                   </View>
                   <View style={styles.matrixCell}>
-                    <Text style={[styles.matrixNum, { color: COLORS.roblox }]}>{rbxCount}</Text>
+                    <Text style={[styles.matrixNum, { color: COLORS.roblox }]}>{formatCompactNumber(rbxCount)}</Text>
                     <Text style={styles.matrixLbl}>ROBLOX POSTS</Text>
                   </View>
                   <View style={styles.matrixCell}>
-                    <Text style={styles.matrixNum}>{health?.stats.users ?? 0}</Text>
+                    <Text style={styles.matrixNum}>{formatCompactNumber(health?.stats.users ?? 0)}</Text>
                     <Text style={styles.matrixLbl}>PLAYERS</Text>
                   </View>
                   <View style={styles.matrixCell}>
                     <Text style={[styles.matrixNum, { color: COLORS.liveGreen }]}>
-                      {health?.connectedLiveClients ?? 1}
+                      {formatCompactNumber(health?.connectedLiveClients ?? 1)}
                     </Text>
                     <Text style={styles.matrixLbl}>ONLINE</Text>
                   </View>
@@ -421,7 +421,7 @@ export function AtlasScreen({
                         <Text style={styles.miniShopName} numberOfLines={1}>
                           {item.name}
                         </Text>
-                        <Text style={styles.miniShopPrice}>{item.finalPrice} VB</Text>
+                        <Text style={styles.miniShopPrice}>{formatCompactNumber(item.finalPrice)} VB</Text>
                       </Pressable>
                     ))}
                   </View>

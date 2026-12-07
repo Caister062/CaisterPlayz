@@ -324,7 +324,7 @@ export function BeaconDossierModal({
                     color={beacon.viewerFlared ? COLORS.fortniteGold : COLORS.text}
                   />
                   <Text style={styles.actionBtnText}>
-                    BOOST ({beacon.flareCount})
+                    BOOST ({formatCompactNumber(beacon.flareCount)})
                   </Text>
                 </Pressable>
 

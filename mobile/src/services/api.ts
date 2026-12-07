@@ -352,10 +352,38 @@ export const api = {
     await storageDelete(SESSION_KEY);
   },
 
-  uploadImage: async (asset: { uri: string }) => {
+  uploadImage: async (asset: { uri: string; mimeType?: string | null; fileName?: string | null; type?: string | null }) => {
     const uri = asset.uri;
+    const isVideo =
+      asset.type === 'video' ||
+      Boolean(asset.mimeType?.startsWith('video/')) ||
+      uri.startsWith('data:video/') ||
+      /\.(mp4|mov|webm|m4v)(\?|$)/i.test(asset.fileName || uri);
+
+    if (isVideo) {
+      if (Platform.OS === 'web' && uri.startsWith('blob:')) {
+        try {
+          const resp = await fetch(uri);
+          const blob = await resp.blob();
+          // Persist clips under 4MB as data URLs; larger clips stay playable via blob URL with #video marker
+          if (blob.size <= 4 * 1024 * 1024) {
+            const dataUrl = await new Promise<string>((resolve) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : `${uri}#video`);
+              reader.onerror = () => resolve(`${uri}#video`);
+              reader.readAsDataURL(blob);
+            });
+            return { url: dataUrl };
+          }
+        } catch {
+          // fall through
+        }
+        return { url: `${uri}#video` };
+      }
+      return { url: uri.startsWith('data:video/') ? uri : `${uri}#video` };
+    }
+
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      // Convert blob/data URL into a compact persistent JPEG data URL so it survives page reloads in localStorage
       const dataUrl = await new Promise<string>((resolve) => {
         const img = new window.Image();
         img.crossOrigin = 'anonymous';

@@ -69,11 +69,12 @@ export function DropComposerModal({ visible, preload, onClose, onCreated }: Prop
   const [searchingRoblox, setSearchingRoblox] = useState(false);
   const [selectedRoblox, setSelectedRoblox] = useState<RobloxGameResult | null>(null);
 
-  // Real photo upload
+  // Real photo or video upload
   const [pickedImage, setPickedImage] = useState<{
     uri: string;
     mimeType?: string | null;
     fileName?: string | null;
+    type?: string | null;
   } | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -149,17 +150,21 @@ export function DropComposerModal({ visible, preload, onClose, onCreated }: Prop
   const handlePickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setError('Photo library permission is needed to attach a screenshot.');
+      setError('Photo & video library permission is needed to attach media.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      mediaTypes: ['images', 'videos'],
       quality: 0.85,
-      allowsEditing: true,
     });
     if (!result.canceled && result.assets[0]) {
       const a = result.assets[0];
-      setPickedImage({ uri: a.uri, mimeType: a.mimeType, fileName: a.fileName });
+      setPickedImage({
+        uri: a.uri,
+        mimeType: a.mimeType,
+        fileName: a.fileName,
+        type: a.type,
+      });
     }
   };
 
@@ -513,17 +518,35 @@ export function DropComposerModal({ visible, preload, onClose, onCreated }: Prop
               </View>
             )}
 
-            {/* Real Screenshot / Media Attachment */}
+            {/* Real Photo / Video Attachment */}
             <Pressable onPress={handlePickImage} style={styles.mediaBtn}>
-              <Ionicons name="image-outline" size={18} color={accent} />
+              <Ionicons name="videocam-outline" size={18} color={accent} />
               <Text style={[styles.mediaBtnText, { color: accent }]}>
-                {pickedImage ? 'REPLACE ATTACHED SCREENSHOT' : 'ATTACH REAL SCREENSHOT / PHOTO'}
+                {pickedImage ? 'REPLACE PHOTO OR VIDEO' : 'UPLOAD PHOTO OR VIDEO CLIP'}
               </Text>
             </Pressable>
 
             {pickedImage && (
               <View style={styles.pickedWrap}>
-                <Image source={{ uri: pickedImage.uri }} style={styles.pickedImg} />
+                {pickedImage.type === 'video' || pickedImage.mimeType?.startsWith('video/') ? (
+                  Platform.OS === 'web' ? (
+                    // @ts-ignore web video element
+                    <video
+                      src={pickedImage.uri}
+                      controls
+                      muted
+                      playsInline
+                      style={{ width: '100%', height: 180, borderRadius: 14, backgroundColor: '#000', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <View style={[styles.pickedImg, { backgroundColor: '#0A0E17', alignItems: 'center', justifyContent: 'center' }]}>
+                      <Ionicons name="videocam" size={32} color={accent} />
+                      <Text style={{ color: '#FFF', marginTop: 6, fontWeight: '700' }}>Video clip ready to upload</Text>
+                    </View>
+                  )
+                ) : (
+                  <Image source={{ uri: pickedImage.uri }} style={styles.pickedImg} />
+                )}
                 <Pressable onPress={() => setPickedImage(null)} style={styles.removeImgBtn}>
                   <Ionicons name="trash-outline" size={16} color="#FFF" />
                 </Pressable>

@@ -231,14 +231,32 @@ export function BeaconDossierModal({
               {/* Brief */}
               <Text style={styles.briefText}>{beacon.brief}</Text>
 
-              {/* Real Uploaded Screenshot */}
-              {!!beacon.mediaUrl && (
-                <Image
-                  source={{ uri: resolveMediaUrl(beacon.mediaUrl) }}
-                  style={styles.mediaImg}
-                  resizeMode="cover"
-                />
-              )}
+              {/* Real Uploaded Photo or Video */}
+              {!!beacon.mediaUrl &&
+                ((beacon.mediaUrl.startsWith('data:video/') ||
+                  beacon.mediaUrl.includes('#video') ||
+                  /\.(mp4|mov|webm|m4v)(\?|$)/i.test(beacon.mediaUrl)) &&
+                Platform.OS === 'web' ? (
+                  // @ts-ignore web video element
+                  <video
+                    src={resolveMediaUrl(beacon.mediaUrl).replace(/#video$/, '')}
+                    controls
+                    playsInline
+                    style={{
+                      width: '100%',
+                      height: 220,
+                      borderRadius: 14,
+                      backgroundColor: '#000',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <Image
+                    source={{ uri: resolveMediaUrl(beacon.mediaUrl) }}
+                    style={styles.mediaImg}
+                    resizeMode="cover"
+                  />
+                ))}
 
               {/* Fortnite Live Attachment */}
               {beacon.fortnite &&

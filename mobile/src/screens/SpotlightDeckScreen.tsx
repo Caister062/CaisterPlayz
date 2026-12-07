@@ -232,11 +232,36 @@ export function SpotlightDeckScreen({
         <View style={styles.stage}>
           <View style={[styles.cardFrame, { borderColor: `${current.accent}88` }]}>
             {!!current.image ? (
-              <Image
-                source={{ uri: current.image }}
-                style={styles.cardImage}
-                resizeMode="cover"
-              />
+              (current.image.startsWith('data:video/') ||
+                current.image.includes('#video') ||
+                /\.(mp4|mov|webm|m4v)(\?|$)/i.test(current.image)) &&
+              Platform.OS === 'web' ? (
+                // @ts-ignore web video playback in Play Deck
+                <video
+                  key={current.id}
+                  src={current.image.replace(/#video$/, '')}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    backgroundColor: '#000',
+                  }}
+                />
+              ) : (
+                <Image
+                  source={{ uri: current.image }}
+                  style={styles.cardImage}
+                  resizeMode="cover"
+                />
+              )
             ) : (
               <LinearGradient
                 colors={[current.bgGrad[0], '#070A12']}
@@ -245,7 +270,8 @@ export function SpotlightDeckScreen({
             )}
 
             <LinearGradient
-              colors={['rgba(3,4,7,0.18)', 'rgba(3,4,7,0.45)', 'rgba(3,4,7,0.97)']}
+              pointerEvents="none"
+              colors={['rgba(3,4,7,0.16)', 'rgba(3,4,7,0.35)', 'rgba(3,4,7,0.96)']}
               style={StyleSheet.absoluteFill}
             />
 
@@ -426,6 +452,7 @@ const styles = StyleSheet.create({
   },
   cardFrame: {
     flex: 1,
+    minHeight: 460,
     width: '100%',
     maxWidth: 460,
     borderRadius: 16,
@@ -435,9 +462,9 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   cardImage: {
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
-    position: 'absolute',
   },
   cardTopRow: {
     flexDirection: 'row',

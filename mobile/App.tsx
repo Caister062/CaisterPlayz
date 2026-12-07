@@ -31,6 +31,7 @@ import { CommunityScreen } from './src/screens/CommunityScreen';
 import { AuthGateModal } from './src/components/AuthGateModal';
 import { DropComposerModal } from './src/components/DropComposerModal';
 import { BeaconDossierModal } from './src/components/BeaconDossierModal';
+import { BootSplashScreen } from './src/components/BootSplashScreen';
 
 type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
@@ -549,6 +550,8 @@ export default function App() {
             setBeacons((prev) => prev.filter((x) => x.id !== deletedId));
           }}
         />
+
+        <BootSplashScreen ready={!mapLoading} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

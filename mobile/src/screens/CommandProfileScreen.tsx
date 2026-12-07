@@ -283,34 +283,6 @@ export function CommandProfileScreen({
           </View>
         </>
       )}
-
-      {/* Real Backend Telemetry & Endpoint Configuration */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>LIVE BACKEND NODE TELEMETRY</Text>
-        {health ? (
-          <Text style={styles.muted}>
-            Status: ONLINE ({health.mode}) · {health.stats.users} real users ·{' '}
-            {health.stats.totalBeacons} active beacons · {health.connectedLiveClients} live sockets
-          </Text>
-        ) : (
-          <Text style={styles.muted}>Connecting to CaisterPlayz backend...</Text>
-        )}
-        <Text style={styles.label}>
-          Backend Server URL (use your deployed HTTPS URL for TestFlight / App Store builds)
-        </Text>
-        <View style={styles.serverRow}>
-          <TextInput
-            style={[styles.input, { flex: 1 }]}
-            value={serverInput}
-            onChangeText={setServerInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <Pressable onPress={handleSaveServer} style={styles.serverSaveBtn}>
-            <Text style={styles.serverSaveText}>APPLY</Text>
-          </Pressable>
-        </View>
-      </View>
     </ScrollView>
   );
 }

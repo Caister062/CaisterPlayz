@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { setApiBaseUrl } from '../config';
+import { assertCleanText, isAdminCallsign } from '../utils/moderation';
 import {
   Beacon,
   FortniteCosmetic,
@@ -25,6 +26,46 @@ interface StoredUser extends UserProfile {
   appleSub?: string;
 }
 
+export interface GlobalAnnouncement {
+  id: string;
+  message: string;
+  authorCallsign: string;
+  createdAt: string;
+}
+
+export interface GlobalChatMessage {
+  id: string;
+  body: string;
+  createdAt: string;
+  replyTo?: {
+    id: string;
+    callsign: string;
+    body: string;
+  } | null;
+  author: {
+    id: string;
+    callsign: string;
+    displayName: string;
+    isAdmin: boolean;
+  };
+}
+
+export interface CommunityPoll {
+  id: string;
+  question: string;
+  createdAt: string;
+  author: {
+    id: string;
+    callsign: string;
+    displayName: string;
+  };
+  options: {
+    id: string;
+    label: string;
+    voterIds: string[];
+  }[];
+}
+
 interface StoredDb {
   users: StoredUser[];
   beacons: Beacon[];
@@ -32,6 +73,9 @@ interface StoredDb {
   flares: Record<string, string[]>; // beaconId -> userIds
   blocks: Record<string, string[]>; // blockerId -> blockedIds
   reports: { id: string; reporterId: string; targetType: string; targetId: string; reason: string; createdAt: string }[];
+  announcement: GlobalAnnouncement | null;
+  globalChat: GlobalChatMessage[];
+  polls: CommunityPoll[];
 }
 
 const EMPTY_DB: StoredDb = {
@@ -41,6 +85,9 @@ const EMPTY_DB: StoredDb = {
   flares: {},
   blocks: {},
   reports: [],
+  announcement: null,
+  globalChat: [],
+  polls: [],
 };
 
 let currentUserId: string | null = null;
@@ -205,6 +252,8 @@ export const api = {
     if (!/^[a-z0-9_]{3,20}$/.test(callsign)) {
       throw new Error('Username must be 3-20 letters, numbers, or underscores.');
     }
+    assertCleanText(callsign, 'Username');
+    assertCleanText(displayName, 'Display name');
     if (displayName.length < 2) throw new Error('Display name must be at least 2 characters.');
     if (!email.includes('@')) throw new Error('Enter a valid email address.');
     if (payload.password.length < 6) throw new Error('Password must be at least 6 characters.');
@@ -460,6 +509,8 @@ export const api = {
     if (!user) throw new Error('Sign in first to create a post.');
     if (payload.title.trim().length < 3) throw new Error('Title must be at least 3 characters.');
     if (payload.brief.trim().length < 4) throw new Error('Description must be at least 4 characters.');
+    assertCleanText(payload.title, 'Post title');
+    assertCleanText(payload.brief, 'Post description');
 
     let rbxData: Beacon['roblox'] = null;
     if (payload.realm === 'roblox' && payload.robloxPlaceId) {
@@ -586,6 +637,7 @@ export const api = {
     const db = await loadDb();
     const user = db.users.find((u) => u.id === currentUserId);
     if (!user) throw new Error('Sign in first');
+    assertCleanText(body, 'Comment');
     const tx: Transmission = {
       id: uid(),
       beaconId: id,
@@ -626,6 +678,141 @@ export const api = {
     const arr = db.blocks[currentUserId] || [];
     if (!arr.includes(blockedUserId)) arr.push(blockedUserId);
     db.blocks[currentUserId] = arr;
+    await saveDb(db);
+    return { ok: true };
+  },
+
+  // ========================================================================
+  // Admin (@caister_fn), Global Announcements, Global Chat & Live Polls
+  // ========================================================================
+  getCommunity: async () => {
+    const db = await loadDb();
+    const blocked = new Set(currentUserId ? db.blocks[currentUserId] || [] : []);
+    return {
+      announcement: db.announcement || null,
+      messages: (db.globalChat || []).filter((m) => !blocked.has(m.author.id)),
+      polls: (db.polls || []).filter((p) => !blocked.has(p.author.id)),
+    };
+  },
+
+  setGlobalAnnouncement: async (message: string) => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user || !isAdminCallsign(user.callsign)) {
+      throw new Error('Only @caister_fn has Admin access to send Global Announcements.');
+    }
+    const cleaned = message.trim().slice(0, 240);
+    if (!cleaned) throw new Error('Enter an announcement message.');
+    assertCleanText(cleaned, 'Announcement');
+    db.announcement = {
+      id: uid(),
+      message: cleaned,
+      authorCallsign: user.callsign,
+      createdAt: new Date().toISOString(),
+    };
+    await saveDb(db);
+    return { announcement: db.announcement };
+  },
+
+  clearGlobalAnnouncement: async () => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user || !isAdminCallsign(user.callsign)) {
+      throw new Error('Only @caister_fn has Admin access.');
+    }
+    db.announcement = null;
+    await saveDb(db);
+    return { ok: true };
+  },
+
+  sendGlobalChat: async (body: string, replyToId?: string | null) => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user) throw new Error('Sign in first to chat.');
+    const cleaned = body.trim().slice(0, 400);
+    if (!cleaned) throw new Error('Message cannot be empty.');
+    assertCleanText(cleaned, 'Chat message');
+
+    const parent = replyToId ? (db.globalChat || []).find((m) => m.id === replyToId) : null;
+    const msg: GlobalChatMessage = {
+      id: uid(),
+      body: cleaned,
+      createdAt: new Date().toISOString(),
+      replyTo: parent
+        ? { id: parent.id, callsign: parent.author.callsign, body: parent.body.slice(0, 80) }
+        : null,
+      author: {
+        id: user.id,
+        callsign: user.callsign,
+        displayName: user.displayName,
+        isAdmin: isAdminCallsign(user.callsign),
+      },
+    };
+    db.globalChat = [...(db.globalChat || []), msg].slice(-150);
+    await saveDb(db);
+    return { message: msg };
+  },
+
+  deleteGlobalChat: async (id: string) => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user) throw new Error('Sign in first.');
+    const target = (db.globalChat || []).find((m) => m.id === id);
+    if (!target) return { ok: true };
+    if (target.author.id !== user.id && !isAdminCallsign(user.callsign)) {
+      throw new Error('Only the author or Admin (@caister_fn) can delete this message.');
+    }
+    db.globalChat = (db.globalChat || []).filter((m) => m.id !== id);
+    await saveDb(db);
+    return { ok: true };
+  },
+
+  createPoll: async (question: string, options: string[]) => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user) throw new Error('Sign in first to create a poll.');
+    const q = question.trim().slice(0, 140);
+    if (q.length < 3) throw new Error('Poll question must be at least 3 characters.');
+    assertCleanText(q, 'Poll question');
+    const cleanOpts = options.map((o) => o.trim().slice(0, 60)).filter(Boolean);
+    if (cleanOpts.length < 2) throw new Error('Add at least 2 poll options.');
+    for (const o of cleanOpts) assertCleanText(o, 'Poll option');
+
+    const poll: CommunityPoll = {
+      id: uid(),
+      question: q,
+      createdAt: new Date().toISOString(),
+      author: { id: user.id, callsign: user.callsign, displayName: user.displayName },
+      options: cleanOpts.map((label) => ({ id: uid(), label, voterIds: [] })),
+    };
+    db.polls = [poll, ...(db.polls || [])];
+    await saveDb(db);
+    return { poll };
+  },
+
+  votePoll: async (pollId: string, optionId: string) => {
+    const db = await loadDb();
+    if (!currentUserId) throw new Error('Sign in first to vote.');
+    const poll = (db.polls || []).find((p) => p.id === pollId);
+    if (!poll) throw new Error('Poll not found.');
+    for (const opt of poll.options) {
+      opt.voterIds = opt.voterIds.filter((id) => id !== currentUserId);
+      if (opt.id === optionId) opt.voterIds.push(currentUserId);
+    }
+    await saveDb(db);
+    return { poll };
+  },
+
+  deletePoll: async (pollId: string) => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user) throw new Error('Sign in first.');
+    const poll = (db.polls || []).find((p) => p.id === pollId);
+    if (!poll) return { ok: true };
+    if (poll.author.id !== user.id && !isAdminCallsign(user.callsign)) {
+      throw new Error('Only the creator or Admin (@caister_fn) can delete this poll.');
+    }
+    db.polls = (db.polls || []).filter((p) => p.id !== pollId);
     await saveDb(db);
     return { ok: true };
   },

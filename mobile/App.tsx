@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { api, hydrateStoredConfig } from './src/services/api';
+import { api, GlobalAnnouncement, hydrateStoredConfig } from './src/services/api';
 import { getWsUrl } from './src/config';
 import {
   Beacon,
@@ -21,11 +21,12 @@ import { AtlasScreen } from './src/screens/AtlasScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
 import { CommandProfileScreen } from './src/screens/CommandProfileScreen';
 import { SpotlightDeckScreen } from './src/screens/SpotlightDeckScreen';
+import { CommunityScreen } from './src/screens/CommunityScreen';
 import { AuthGateModal } from './src/components/AuthGateModal';
 import { DropComposerModal } from './src/components/DropComposerModal';
 import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 
-type Tab = 'atlas' | 'deck' | 'radar' | 'command';
+type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('atlas');
@@ -36,6 +37,7 @@ export default function App() {
   const [fortniteMap, setFortniteMap] = useState<FortniteMapData | null>(null);
   const [fortniteNews, setFortniteNews] = useState<FortniteNewsData | null>(null);
   const [fortniteShop, setFortniteShop] = useState<FortniteShopData | null>(null);
+  const [announcement, setAnnouncement] = useState<GlobalAnnouncement | null>(null);
   const [mapLoading, setMapLoading] = useState(true);
   const [mapError, setMapError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,9 +52,14 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [h, b] = await Promise.all([api.health(), api.listBeacons()]);
+      const [h, b, comm] = await Promise.all([
+        api.health(),
+        api.listBeacons(),
+        api.getCommunity(),
+      ]);
       setHealth(h);
       setBeacons(b.beacons);
+      setAnnouncement(comm.announcement);
     } catch {
       setHealth(null);
     }
@@ -172,6 +179,20 @@ export default function App() {
           </Pressable>
         </View>
 
+        {/* GLOBAL ANNOUNCEMENT BANNER (Posted by Admin @caister_fn) */}
+        {announcement && (
+          <Pressable
+            onPress={() => setTab('community')}
+            style={styles.globalAnnounceBar}
+          >
+            <Ionicons name="megaphone" size={14} color="#030407" />
+            <Text style={styles.globalAnnounceText} numberOfLines={1}>
+              @{announcement.authorCallsign}: {announcement.message}
+            </Text>
+            <Text style={styles.globalAnnounceReply}>REPLY →</Text>
+          </Pressable>
+        )}
+
         {/* FULL-BLEED MAIN STAGE */}
         <View style={styles.main}>
           {tab === 'atlas' && (
@@ -212,6 +233,15 @@ export default function App() {
                   sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
                 })
               }
+            />
+          )}
+
+          {tab === 'community' && (
+            <CommunityScreen
+              user={user}
+              announcement={announcement}
+              onAnnouncementChanged={setAnnouncement}
+              onRequireAuth={() => setAuthVisible(true)}
             />
           )}
 
@@ -300,6 +330,20 @@ export default function App() {
                     NEW POST
                   </Text>
                 </LinearGradient>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTab('community')}
+                style={[styles.dockItem, tab === 'community' && styles.dockItemActive]}
+              >
+                <Ionicons
+                  name={tab === 'community' ? 'chatbubbles' : 'chatbubbles-outline'}
+                  size={19}
+                  color={tab === 'community' ? accent : COLORS.textMuted}
+                />
+                <Text style={[styles.dockLabel, tab === 'community' && { color: accent }]}>
+                  CHAT
+                </Text>
               </Pressable>
 
               <Pressable
@@ -462,6 +506,26 @@ const styles = StyleSheet.create({
   },
   main: {
     flex: 1,
+  },
+  globalAnnounceBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: COLORS.fortnite,
+  },
+  globalAnnounceText: {
+    flex: 1,
+    color: '#030407',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  globalAnnounceReply: {
+    color: '#030407',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   dockOuter: {
     position: 'absolute',

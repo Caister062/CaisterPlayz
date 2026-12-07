@@ -1,33 +1,33 @@
 import { Realm, SignalType } from '../types';
 
 export const COLORS = {
-  bg: '#030407',
-  bgDeep: '#010204',
-  surface: '#0A0D14',
-  surfaceGlass: 'rgba(8, 10, 16, 0.86)',
-  surfaceElevated: '#121722',
-  surfaceHighlight: '#1C2436',
-  border: 'rgba(255, 255, 255, 0.13)',
-  borderBright: 'rgba(255, 255, 255, 0.28)',
-  text: '#FFFFFF',
-  textMuted: '#A1A9BC',
-  textDim: '#5B6478',
+  bg: '#070A0E',
+  bgDeep: '#05070A',
+  surface: '#0D1219',
+  surfaceGlass: 'rgba(13, 18, 25, 0.92)',
+  surfaceElevated: '#131A24',
+  surfaceHighlight: '#1B2534',
+  border: 'rgba(255, 255, 255, 0.09)',
+  borderBright: 'rgba(255, 255, 255, 0.18)',
+  text: '#F8FAFC',
+  textMuted: '#A8B3C7',
+  textDim: '#64748B',
 
-  // Fortnite: Acid Volt + Rift Blue + Victory Gold (zero generic AI teal!)
+  // Signature CAISTERPLAYZ Neon Lime + Sophisticated Competitive Accents
   fortnite: '#D9FF00',
   fortniteAlt: '#00B2FF',
-  fortniteGlow: 'rgba(217, 255, 0, 0.16)',
-  fortniteGold: '#FFB800',
+  fortniteGlow: 'rgba(217, 255, 0, 0.12)',
+  fortniteGold: '#F5B800',
 
-  // Roblox: Hyper Crimson + Solar Plasma + Neon Violet
+  // Roblox Hyper-Crimson + Solar Orange + Electric Violet
   roblox: '#FF1E56',
   robloxAlt: '#FF6B00',
-  robloxGlow: 'rgba(255, 30, 86, 0.22)',
-  robloxViolet: '#B829FF',
+  robloxGlow: 'rgba(255, 30, 86, 0.14)',
+  robloxViolet: '#A855F7',
 
-  liveGreen: '#00FF87',
-  warning: '#FFB800',
-  danger: '#FF2A4B',
+  liveGreen: '#22C55E',
+  warning: '#F59E0B',
+  danger: '#EF4444',
 };
 
 export function realmAccent(realm: Realm): string {

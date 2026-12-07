@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { api, GlobalAnnouncement, hydrateStoredConfig } from './src/services/api';
-import { getWsUrl } from './src/config';
 import {
   Beacon,
   DraftPreload,
@@ -16,7 +21,7 @@ import {
   ServerHealth,
   UserProfile,
 } from './src/types';
-import { COLORS, realmAccent, realmGradient } from './src/theme/tokens';
+import { COLORS, formatCompactNumber, realmAccent } from './src/theme/tokens';
 import { isAdminCallsign } from './src/utils/moderation';
 import { AtlasScreen } from './src/screens/AtlasScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
@@ -29,7 +34,24 @@ import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 
 type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
+const NAV_ITEMS: {
+  key: Tab;
+  label: string;
+  shortLabel: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  iconActive: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { key: 'atlas', label: 'World Map', shortLabel: 'MAP', icon: 'compass-outline', iconActive: 'compass' },
+  { key: 'deck', label: 'Play Deck', shortLabel: 'DECK', icon: 'albums-outline', iconActive: 'albums' },
+  { key: 'community', label: 'Chat & Polls', shortLabel: 'CHAT', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
+  { key: 'radar', label: 'Shop & Games', shortLabel: 'SHOP', icon: 'flame-outline', iconActive: 'flame' },
+  { key: 'command', label: 'Profile', shortLabel: 'PROFILE', icon: 'person-outline', iconActive: 'person' },
+];
+
 export default function App() {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 960;
+
   const [tab, setTab] = useState<Tab>('atlas');
   const [communitySubTab, setCommunitySubTab] = useState<'chat' | 'polls' | 'admin'>('chat');
   const [realm, setRealm] = useState<Realm>('fortnite');
@@ -43,7 +65,6 @@ export default function App() {
   const [mapLoading, setMapLoading] = useState(true);
   const [mapError, setMapError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [wsLive, setWsLive] = useState(true);
 
   const [authVisible, setAuthVisible] = useState(false);
   const [composerPreload, setComposerPreload] = useState<DraftPreload | null>(null);
@@ -121,90 +142,24 @@ export default function App() {
   };
 
   const accent = realmAccent(realm);
-  const grad = realmGradient(realm);
+  const isAdmin = isAdminCallsign(user?.callsign);
+  const featuredNews = fortniteNews?.motds?.[0] || null;
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top']}>
         <StatusBar style="light" />
 
-        {/* TOP GAME-OS TELEMETRY HUD */}
-        <View style={[styles.topBar, { borderBottomColor: `${accent}33` }]}>
-          <View style={styles.brandRow}>
-            <View style={[styles.emblemBox, { borderColor: accent }]}>
-              <LinearGradient
-                colors={grad}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.emblemInner}
-              >
-                <Text
-                  style={[
-                    styles.emblemText,
-                    { color: realm === 'fortnite' ? '#030407' : '#FFFFFF' },
-                  ]}
-                >
-                  CP
-                </Text>
-              </LinearGradient>
-            </View>
-            <View>
-              <Text style={styles.brandTitle}>CAISTERPLAYZ</Text>
-              <View style={styles.subRow}>
-                <View
-                  style={[
-                    styles.wsDot,
-                    { backgroundColor: wsLive ? COLORS.liveGreen : COLORS.warning },
-                  ]}
-                />
-                <Text style={styles.brandSub}>
-                  Fortnite & Roblox · {wsLive ? `${beacons.length} Live Posts` : 'Connecting...'}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {isAdminCallsign(user?.callsign) && (
-              <Pressable
-                onPress={() => {
-                  setCommunitySubTab('admin');
-                  setTab('community');
-                }}
-                style={[styles.operatorBtn, { borderColor: COLORS.fortnite, backgroundColor: COLORS.fortnite }]}
-              >
-                <View style={styles.operatorInner}>
-                  <Ionicons name="shield-checkmark" size={13} color="#030407" />
-                  <Text style={[styles.operatorText, { color: '#030407' }]}>ADMIN</Text>
-                </View>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={() => (user ? setTab('command') : setAuthVisible(true))}
-              style={[styles.operatorBtn, { borderColor: accent }]}
-            >
-              <View style={styles.operatorInner}>
-                <Ionicons
-                  name={user ? 'shield-checkmark' : 'person-add'}
-                  size={13}
-                  color={accent}
-                />
-                <Text style={[styles.operatorText, { color: accent }]} numberOfLines={1}>
-                  {user ? `@${user.callsign.toUpperCase()}` : 'SIGN IN'}
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-        </View>
-
         {/* GLOBAL ANNOUNCEMENT BANNER (Posted by Admin @caister_fn) */}
         {announcement && (
           <Pressable
-            onPress={() => setTab('community')}
+            onPress={() => {
+              setCommunitySubTab('chat');
+              setTab('community');
+            }}
             style={styles.globalAnnounceBar}
           >
-            <Ionicons name="megaphone" size={14} color="#030407" />
+            <Ionicons name="megaphone" size={14} color="#05070A" />
             <Text style={styles.globalAnnounceText} numberOfLines={1}>
               @{announcement.authorCallsign}: {announcement.message}
             </Text>
@@ -212,112 +167,292 @@ export default function App() {
           </Pressable>
         )}
 
-        {/* FULL-BLEED MAIN STAGE */}
-        <View style={styles.main}>
-          {tab === 'atlas' && (
-            <AtlasScreen
-              realm={realm}
-              onChangeRealm={setRealm}
-              beacons={beacons}
-              fortniteMap={fortniteMap}
-              fortniteNews={fortniteNews}
-              fortniteShop={fortniteShop}
-              health={health}
-              mapLoading={mapLoading}
-              mapError={mapError}
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              onRetryMap={loadFortniteMap}
-              onOpenComposer={handleRequestDeploy}
-              onOpenBeacon={setActiveBeaconId}
-            />
+        {/* TOP NAVIGATION BAR */}
+        <View style={styles.topBar}>
+          <Pressable onPress={() => setTab('atlas')} style={styles.brandRow}>
+            <View style={[styles.emblemBox, { backgroundColor: accent }]}>
+              <Text style={[styles.emblemText, { color: realm === 'fortnite' ? '#05070A' : '#FFF' }]}>
+                CP
+              </Text>
+            </View>
+            <View>
+              <Text style={styles.brandTitle}>CAISTERPLAYZ</Text>
+              <View style={styles.subRow}>
+                <View style={styles.liveDot} />
+                <Text style={styles.brandSub}>
+                  {formatCompactNumber(beacons.length)} Live Posts · Fortnite & Roblox
+                </Text>
+              </View>
+            </View>
+          </Pressable>
+
+          {/* Desktop Center Horizontal Nav (Higgsfield / Go2Den inspired) */}
+          {isDesktop && (
+            <View style={styles.topNavPill}>
+              {NAV_ITEMS.map((item) => {
+                const active = tab === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => {
+                      if (item.key === 'community') setCommunitySubTab('chat');
+                      setTab(item.key);
+                    }}
+                    style={({ pressed }) => [
+                      styles.topNavItem,
+                      active && { backgroundColor: accent },
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.topNavText,
+                        active && { color: realm === 'fortnite' ? '#05070A' : '#FFFFFF' },
+                      ]}
+                    >
+                      {item.label.toUpperCase()}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           )}
 
-          {tab === 'deck' && (
-            <SpotlightDeckScreen
-              beacons={beacons}
-              fortniteNews={fortniteNews}
-              fortniteShop={fortniteShop}
-              onOpenBeacon={setActiveBeaconId}
-              onDropWithPreload={(preload) => {
-                setRealm(preload.realm);
-                setTab('atlas');
-                handleRequestDeploy(preload);
-              }}
-              onOpenNewPost={() =>
-                handleRequestDeploy({
-                  realm,
-                  mapX: 0.5,
-                  mapY: 0.5,
-                  sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
-                })
-              }
-            />
-          )}
+          {/* Right Utility Controls */}
+          <View style={styles.rightControls}>
+            {isDesktop && (
+              <Pressable
+                onPress={() =>
+                  handleRequestDeploy({
+                    realm,
+                    mapX: 0.5,
+                    mapY: 0.5,
+                    sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.newPostTopBtn,
+                  { backgroundColor: accent },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons
+                  name="add"
+                  size={16}
+                  color={realm === 'fortnite' ? '#05070A' : '#FFF'}
+                />
+                <Text
+                  style={[
+                    styles.newPostTopText,
+                    { color: realm === 'fortnite' ? '#05070A' : '#FFF' },
+                  ]}
+                >
+                  NEW POST
+                </Text>
+              </Pressable>
+            )}
 
-          {tab === 'community' && (
-            <CommunityScreen
-              user={user}
-              announcement={announcement}
-              initialTab={communitySubTab}
-              onAnnouncementChanged={setAnnouncement}
-              onRequireAuth={() => setAuthVisible(true)}
-            />
-          )}
+            {isAdmin && (
+              <Pressable
+                onPress={() => {
+                  setCommunitySubTab('admin');
+                  setTab('community');
+                }}
+                style={styles.adminTopBtn}
+              >
+                <Ionicons name="shield-checkmark" size={13} color="#05070A" />
+                <Text style={styles.adminTopText}>ADMIN</Text>
+              </Pressable>
+            )}
 
-          {tab === 'radar' && (
-            <RadarScreen
-              onDropWithPreload={(preload) => {
-                setRealm(preload.realm);
-                setTab('atlas');
-                handleRequestDeploy(preload);
-              }}
-            />
-          )}
-
-          {tab === 'command' && (
-            <CommandProfileScreen
-              user={user}
-              health={health}
-              onRequireAuth={() => setAuthVisible(true)}
-              onUserUpdated={setUser}
-              onOpenBeacon={setActiveBeaconId}
-              onServerUrlChanged={bootstrap}
-            />
-          )}
+            <Pressable
+              onPress={() => (user ? setTab('command') : setAuthVisible(true))}
+              style={styles.profilePill}
+            >
+              {user?.robloxAvatarUrl ? (
+                <Image source={{ uri: user.robloxAvatarUrl }} style={styles.pillAvatar} />
+              ) : (
+                <View style={[styles.pillAvatarFallback, { borderColor: accent }]}>
+                  <Text style={[styles.pillAvatarChar, { color: accent }]}>
+                    {(user?.displayName || 'S')[0].toUpperCase()}
+                  </Text>
+                </View>
+              )}
+              <View style={styles.pillTextWrap}>
+                <Text style={styles.pillName} numberOfLines={1}>
+                  {user ? user.displayName : 'Sign In'}
+                </Text>
+                {user && (
+                  <Text style={styles.pillHandle} numberOfLines={1}>
+                    @{user.callsign}
+                  </Text>
+                )}
+              </View>
+            </Pressable>
+          </View>
         </View>
 
-        {/* FLOATING ANGLED CYBER-CONSOLE DOCK */}
-        <View pointerEvents="box-none" style={styles.dockOuter}>
-          <SafeAreaView edges={['bottom']} style={styles.dockSafe}>
-            <View style={[styles.dockPlate, { borderColor: `${accent}55` }]}>
-              <Pressable
-                onPress={() => setTab('atlas')}
-                style={[styles.dockItem, tab === 'atlas' && styles.dockItemActive]}
-              >
-                <Ionicons
-                  name={tab === 'atlas' ? 'compass' : 'compass-outline'}
-                  size={19}
-                  color={tab === 'atlas' ? accent : COLORS.textMuted}
-                />
-                <Text style={[styles.dockLabel, tab === 'atlas' && { color: accent }]}>
-                  MAP
-                </Text>
-              </Pressable>
+        {/* BODY: DESKTOP LEFT RAIL + MAIN STAGE */}
+        <View style={styles.bodyRow}>
+          {isDesktop && (
+            <View style={styles.leftSidebar}>
+              <View style={styles.sideNavGroup}>
+                <Text style={styles.sideSectionLbl}>NAVIGATION</Text>
+                {NAV_ITEMS.map((item) => {
+                  const active = tab === item.key;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onPress={() => {
+                        if (item.key === 'community') setCommunitySubTab('chat');
+                        setTab(item.key);
+                      }}
+                      style={({ pressed }) => [
+                        styles.sideNavBtn,
+                        active && [styles.sideNavBtnActive, { borderLeftColor: accent }],
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={active ? item.iconActive : item.icon}
+                        size={18}
+                        color={active ? accent : COLORS.textMuted}
+                      />
+                      <Text style={[styles.sideNavText, active && { color: '#FFFFFF' }]}>
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-              <Pressable
-                onPress={() => setTab('deck')}
-                style={[styles.dockItem, tab === 'deck' && styles.dockItemActive]}
-              >
-                <Ionicons
-                  name={tab === 'deck' ? 'albums' : 'albums-outline'}
-                  size={19}
-                  color={tab === 'deck' ? accent : COLORS.textMuted}
-                />
-                <Text style={[styles.dockLabel, tab === 'deck' && { color: accent }]}>
-                  PLAY DECK
-                </Text>
-              </Pressable>
+              {/* Bottom "Live Now" Card in Left Sidebar (Higgsfield inspired, 100% Real Data!) */}
+              {featuredNews && (
+                <Pressable
+                  onPress={() => setTab('radar')}
+                  style={styles.nowFeaturedCard}
+                >
+                  <View style={styles.nowHeader}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.nowLabel}>LIVE IN FORTNITE</Text>
+                  </View>
+                  {!!featuredNews.image && (
+                    <Image
+                      source={{ uri: featuredNews.image }}
+                      style={styles.nowImg}
+                      resizeMode="cover"
+                    />
+                  )}
+                  <Text style={styles.nowTitle} numberOfLines={2}>
+                    {featuredNews.title}
+                  </Text>
+                  <Text style={styles.nowSub} numberOfLines={2}>
+                    {featuredNews.body}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {/* MAIN SCREEN CONTENT */}
+          <View style={styles.main}>
+            {tab === 'atlas' && (
+              <AtlasScreen
+                realm={realm}
+                onChangeRealm={setRealm}
+                beacons={beacons}
+                fortniteMap={fortniteMap}
+                fortniteNews={fortniteNews}
+                fortniteShop={fortniteShop}
+                health={health}
+                mapLoading={mapLoading}
+                mapError={mapError}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+                onRetryMap={loadFortniteMap}
+                onOpenComposer={handleRequestDeploy}
+                onOpenBeacon={setActiveBeaconId}
+              />
+            )}
+
+            {tab === 'deck' && (
+              <SpotlightDeckScreen
+                beacons={beacons}
+                fortniteNews={fortniteNews}
+                fortniteShop={fortniteShop}
+                onOpenBeacon={setActiveBeaconId}
+                onDropWithPreload={(preload) => {
+                  setRealm(preload.realm);
+                  setTab('atlas');
+                  handleRequestDeploy(preload);
+                }}
+                onOpenNewPost={() =>
+                  handleRequestDeploy({
+                    realm,
+                    mapX: 0.5,
+                    mapY: 0.5,
+                    sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
+                  })
+                }
+              />
+            )}
+
+            {tab === 'community' && (
+              <CommunityScreen
+                user={user}
+                announcement={announcement}
+                initialTab={communitySubTab}
+                onAnnouncementChanged={setAnnouncement}
+                onRequireAuth={() => setAuthVisible(true)}
+              />
+            )}
+
+            {tab === 'radar' && (
+              <RadarScreen
+                onDropWithPreload={(preload) => {
+                  setRealm(preload.realm);
+                  setTab('atlas');
+                  handleRequestDeploy(preload);
+                }}
+              />
+            )}
+
+            {tab === 'command' && (
+              <CommandProfileScreen
+                user={user}
+                health={health}
+                onRequireAuth={() => setAuthVisible(true)}
+                onUserUpdated={setUser}
+                onOpenBeacon={setActiveBeaconId}
+                onServerUrlChanged={bootstrap}
+              />
+            )}
+          </View>
+        </View>
+
+        {/* MOBILE BOTTOM DOCK (Only on mobile/narrow viewports — desktop uses the left sidebar & top nav!) */}
+        {!isDesktop && (
+          <SafeAreaView edges={['bottom']} style={styles.mobileDockWrap}>
+            <View style={styles.mobileDock}>
+              {NAV_ITEMS.slice(0, 2).map((item) => {
+                const active = tab === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => setTab(item.key)}
+                    style={styles.mobileDockBtn}
+                  >
+                    <Ionicons
+                      name={active ? item.iconActive : item.icon}
+                      size={20}
+                      color={active ? accent : COLORS.textMuted}
+                    />
+                    <Text style={[styles.mobileDockLbl, active && { color: accent }]}>
+                      {item.shortLabel}
+                    </Text>
+                  </Pressable>
+                );
+              })}
 
               <Pressable
                 onPress={() =>
@@ -328,74 +463,40 @@ export default function App() {
                     sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
                   })
                 }
-                style={styles.fabSkew}
+                style={[styles.mobilePostBtn, { backgroundColor: accent }]}
               >
-                <LinearGradient
-                  colors={grad}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.fabGrad}
-                >
-                  <Ionicons
-                    name="add-circle"
-                    size={18}
-                    color={realm === 'fortnite' ? '#030407' : '#FFFFFF'}
-                  />
-                  <Text
-                    style={[
-                      styles.fabText,
-                      { color: realm === 'fortnite' ? '#030407' : '#FFFFFF' },
-                    ]}
+                <Ionicons
+                  name="add"
+                  size={22}
+                  color={realm === 'fortnite' ? '#05070A' : '#FFF'}
+                />
+              </Pressable>
+
+              {NAV_ITEMS.slice(2, 4).map((item) => {
+                const active = tab === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => {
+                      if (item.key === 'community') setCommunitySubTab('chat');
+                      setTab(item.key);
+                    }}
+                    style={styles.mobileDockBtn}
                   >
-                    NEW POST
-                  </Text>
-                </LinearGradient>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTab('community')}
-                style={[styles.dockItem, tab === 'community' && styles.dockItemActive]}
-              >
-                <Ionicons
-                  name={tab === 'community' ? 'chatbubbles' : 'chatbubbles-outline'}
-                  size={19}
-                  color={tab === 'community' ? accent : COLORS.textMuted}
-                />
-                <Text style={[styles.dockLabel, tab === 'community' && { color: accent }]}>
-                  CHAT
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTab('radar')}
-                style={[styles.dockItem, tab === 'radar' && styles.dockItemActive]}
-              >
-                <Ionicons
-                  name={tab === 'radar' ? 'flame' : 'flame-outline'}
-                  size={19}
-                  color={tab === 'radar' ? accent : COLORS.textMuted}
-                />
-                <Text style={[styles.dockLabel, tab === 'radar' && { color: accent }]}>
-                  SHOP & GAMES
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTab('command')}
-                style={[styles.dockItem, tab === 'command' && styles.dockItemActive]}
-              >
-                <Ionicons
-                  name={tab === 'command' ? 'person' : 'person-outline'}
-                  size={19}
-                  color={tab === 'command' ? accent : COLORS.textMuted}
-                />
-                <Text style={[styles.dockLabel, tab === 'command' && { color: accent }]}>
-                  PROFILE
-                </Text>
-              </Pressable>
+                    <Ionicons
+                      name={active ? item.iconActive : item.icon}
+                      size={20}
+                      color={active ? accent : COLORS.textMuted}
+                    />
+                    <Text style={[styles.mobileDockLbl, active && { color: accent }]}>
+                      {item.shortLabel}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </SafeAreaView>
-        </View>
+        )}
 
         {/* Modals */}
         <AuthGateModal
@@ -449,14 +550,35 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.bgDeep,
   },
+  globalAnnounceBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    backgroundColor: COLORS.fortnite,
+  },
+  globalAnnounceText: {
+    flex: 1,
+    color: '#05070A',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  globalAnnounceReply: {
+    color: '#05070A',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    backgroundColor: 'rgba(3, 4, 7, 0.96)',
+    paddingHorizontal: 16,
+    height: 62,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
+    borderColor: COLORS.border,
   },
   brandRow: {
     flexDirection: 'row',
@@ -464,146 +586,239 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   emblemBox: {
-    width: 36,
-    height: 32,
-    borderWidth: 1.5,
-    transform: [{ skewX: '-12deg' }],
-    overflow: 'hidden',
-  },
-  emblemInner: {
-    flex: 1,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ skewX: '-10deg' }],
   },
   emblemText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '900',
     fontStyle: 'italic',
-    letterSpacing: 0.5,
-    transform: [{ skewX: '12deg' }],
+    transform: [{ skewX: '10deg' }],
   },
   brandTitle: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '900',
     fontStyle: 'italic',
-    letterSpacing: 1.3,
+    letterSpacing: 1.2,
   },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
-  wsDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COLORS.liveGreen,
   },
   brandSub: {
     color: COLORS.textMuted,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontSize: 11,
+    fontWeight: '600',
   },
-  operatorBtn: {
-    paddingHorizontal: 12,
+  topNavPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 4,
+    gap: 4,
+  },
+  topNavItem: {
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    backgroundColor: 'rgba(10, 13, 20, 0.9)',
-    borderWidth: 1.5,
-    transform: [{ skewX: '-10deg' }],
-    maxWidth: 126,
   },
-  operatorInner: {
+  topNavText: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
+  rightControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  newPostTopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    transform: [{ skewX: '-8deg' }],
+  },
+  newPostTopText: {
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+    transform: [{ skewX: '8deg' }],
+  },
+  adminTopBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    backgroundColor: COLORS.fortnite,
+  },
+  adminTopText: {
+    color: '#05070A',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  profilePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+    maxWidth: 180,
+  },
+  pillAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 4,
+  },
+  pillAvatarFallback: {
+    width: 30,
+    height: 30,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  pillAvatarChar: {
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  pillTextWrap: {
+    maxWidth: 120,
+  },
+  pillName: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  pillHandle: {
+    color: COLORS.textMuted,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  bodyRow: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  leftSidebar: {
+    width: 232,
+    backgroundColor: COLORS.surface,
+    borderRightWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    justifyContent: 'space-between',
+  },
+  sideNavGroup: {
+    gap: 4,
+  },
+  sideSectionLbl: {
+    color: COLORS.textDim,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    marginBottom: 6,
+    paddingHorizontal: 10,
+  },
+  sideNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+  },
+  sideNavBtnActive: {
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  sideNavText: {
+    color: COLORS.textMuted,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  nowFeaturedCard: {
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 10,
+    gap: 7,
+  },
+  nowHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    transform: [{ skewX: '10deg' }],
   },
-  operatorText: {
+  nowLabel: {
+    color: COLORS.liveGreen,
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.9,
+  },
+  nowImg: {
+    width: '100%',
+    height: 94,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  nowTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  nowSub: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
   },
   main: {
     flex: 1,
   },
-  globalAnnounceBar: {
+  mobileDockWrap: {
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+  },
+  mobileDock: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: COLORS.fortnite,
-  },
-  globalAnnounceText: {
-    flex: 1,
-    color: '#030407',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  globalAnnounceReply: {
-    color: '#030407',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  dockOuter: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 10,
-    alignItems: 'center',
-  },
-  dockSafe: {
-    width: '100%',
-    maxWidth: 660,
-  },
-  dockPlate: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#07090F',
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
+    justifyContent: 'space-around',
     paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: 8,
   },
-  dockItem: {
+  mobileDockBtn: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 7,
     gap: 3,
   },
-  dockItemActive: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  dockLabel: {
-    color: '#B8C2D4',
+  mobileDockLbl: {
+    color: COLORS.textMuted,
     fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.9,
+    fontWeight: '800',
   },
-  fabSkew: {
-    transform: [{ skewX: '-10deg' }],
-    overflow: 'hidden',
-    shadowColor: '#D9FF00',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  fabGrad: {
-    flexDirection: 'row',
+  mobilePostBtn: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-  },
-  fabText: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1,
-    transform: [{ skewX: '10deg' }],
+    transform: [{ skewX: '-8deg' }],
+    marginHorizontal: 6,
   },
 });

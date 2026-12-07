@@ -211,101 +211,8 @@ export function AtlasScreen({
         </ScrollView>
       </View>
 
-      {/* 3-COLUMN MISSION CONTROL COCKPIT (Left Wing + Center Map + Right Wing on wide screens) */}
-      <View style={styles.cockpitBody}>
-        {/* LEFT COCKPIT WING: Live Intel + Quick-Lock POIs / Sectors */}
-        {isWideCockpit && (
-          <View style={[styles.wingPanel, { borderRightColor: `${accent}33` }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.wingScroll}>
-              {realm === 'fortnite' && featuredNews && (
-                <View style={styles.wingCard}>
-                  <Text style={[styles.wingEyebrow, { color: COLORS.fortnite }]}>
-                    FORTNITE NEWS
-                  </Text>
-                  {!!featuredNews.image && (
-                    <Image
-                      source={{ uri: featuredNews.image }}
-                      style={styles.wingNewsImg}
-                      resizeMode="cover"
-                    />
-                  )}
-                  <Text style={styles.wingTitle} numberOfLines={2}>
-                    {featuredNews.title}
-                  </Text>
-                  <Text style={styles.wingSub} numberOfLines={3}>
-                    {featuredNews.body}
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.wingCard}>
-                <Text style={[styles.wingEyebrow, { color: accent }]}>
-                  {realm === 'fortnite'
-                    ? `MAP LOCATIONS (${fortniteMap?.pois.length ?? 0})`
-                    : 'ROBLOX CATEGORIES'}
-                </Text>
-                <View style={styles.poiList}>
-                  {realm === 'fortnite'
-                    ? topPois.map((poi) => {
-                        const locked = selectedPoint?.sectorId === poi.id;
-                        return (
-                          <Pressable
-                            key={poi.id}
-                            onPress={() =>
-                              setSelectedPoint({
-                                mapX: poi.mapX,
-                                mapY: poi.mapY,
-                                sectorId: poi.id,
-                                sectorLabel: poi.name.toUpperCase(),
-                              })
-                            }
-                            style={[
-                              styles.poiRow,
-                              locked && { borderColor: COLORS.fortnite, backgroundColor: COLORS.fortniteGlow },
-                            ]}
-                          >
-                            <View style={[styles.poiDot, locked && { backgroundColor: COLORS.fortnite }]} />
-                            <Text style={[styles.poiName, locked && { color: COLORS.fortnite }]} numberOfLines={1}>
-                              {poi.name.toUpperCase()}
-                            </Text>
-                            <Text style={styles.poiCoord}>
-                              {(poi.mapX * 100).toFixed(0)}·{(poi.mapY * 100).toFixed(0)}
-                            </Text>
-                          </Pressable>
-                        );
-                      })
-                    : ROBLOX_SECTORS.map((sec) => {
-                        const locked = selectedPoint?.sectorId === sec.id;
-                        return (
-                          <Pressable
-                            key={sec.id}
-                            onPress={() =>
-                              setSelectedPoint({
-                                mapX: sec.x,
-                                mapY: sec.y,
-                                sectorId: sec.id,
-                                sectorLabel: sec.label,
-                              })
-                            }
-                            style={[
-                              styles.poiRow,
-                              locked && { borderColor: sec.color, backgroundColor: `${sec.color}22` },
-                            ]}
-                          >
-                            <View style={[styles.poiDot, { backgroundColor: sec.color }]} />
-                            <View style={{ flex: 1 }}>
-                              <Text style={styles.poiName}>{sec.label}</Text>
-                              <Text style={styles.wingSub}>{sec.subtitle}</Text>
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                </View>
-              </View>
-            </ScrollView>
-          </View>
-        )}
-
+      {/* 2-COLUMN AAA WORLD STAGE (Massive Centerpiece Map + Right Community & Market Rail) */}
+      <View style={[styles.cockpitBody, { paddingBottom: isWideCockpit ? 0 : 12 }]}>
         {/* CENTER HERO MAP STAGE */}
         <View style={styles.centerStage}>
           {realm === 'fortnite' ? (
@@ -329,9 +236,9 @@ export function AtlasScreen({
           )}
         </View>
 
-        {/* RIGHT COCKPIT WING: Live Item Shop Holograms + Active Beacons Matrix */}
+        {/* RIGHT COMMUNITY & MARKET RAIL */}
         {isWideCockpit && (
-          <View style={[styles.wingPanel, { borderLeftColor: `${accent}33`, borderRightWidth: 0, borderLeftWidth: 1 }]}>
+          <View style={[styles.wingPanel, { borderLeftColor: COLORS.border, borderRightWidth: 0, borderLeftWidth: 1 }]}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.wingScroll}>
               {/* Live Stats */}
               <View style={styles.wingCard}>
@@ -900,9 +807,9 @@ const styles = StyleSheet.create({
   miniShopPrice: { color: COLORS.fortnite, fontSize: 9, fontWeight: '900' },
   bottomHud: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 82,
+    left: 16,
+    right: 16,
+    bottom: 16,
     alignItems: 'center',
     gap: 8,
   },

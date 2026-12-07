@@ -65,7 +65,7 @@ export function AtlasScreen({
   onOpenBeacon,
 }: Props) {
   const { width } = useWindowDimensions();
-  const isWideCockpit = width >= 980;
+  const isWideCockpit = width >= 1040;
 
   const [filter, setFilter] = useState<SignalType | 'all'>('all');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -360,30 +360,89 @@ export function AtlasScreen({
                 </View>
               </View>
 
-              {/* Recent Posts List */}
+              {/* Community Post Cards (Avatars, Reactions, Comments & Squad Invites) */}
               <View style={styles.wingCard}>
                 <Text style={[styles.wingEyebrow, { color: accent }]}>
-                  RECENT {realm.toUpperCase()} POSTS ({realmBeacons.length})
+                  COMMUNITY POSTS ({formatCompactNumber(realmBeacons.length)})
                 </Text>
                 {realmBeacons.length === 0 ? (
-                  <Text style={styles.wingSub}>
-                    No posts yet. Click anywhere on the map to create the first post!
-                  </Text>
+                  <View style={styles.emptyCommunityBox}>
+                    <Text style={styles.wingSub}>
+                      No {realm} posts yet. Click any spot on the map to drop the first post and invite a squad!
+                    </Text>
+                  </View>
                 ) : (
-                  realmBeacons.slice(0, 6).map((b) => (
-                    <Pressable
-                      key={b.id}
-                      onPress={() => onOpenBeacon(b.id)}
-                      style={[styles.wingBeaconRow, { borderLeftColor: accent }]}
-                    >
-                      <Text style={styles.poiName} numberOfLines={1}>
-                        {b.title}
-                      </Text>
-                      <Text style={styles.wingSub} numberOfLines={1}>
-                        {b.sectorLabel} · {b.squadMembers.length}/{b.squadMax} in squad
-                      </Text>
-                    </Pressable>
-                  ))
+                  realmBeacons.slice(0, 6).map((b) => {
+                    const meta = SIGNAL_META[b.signalType] || SIGNAL_META.squad_call;
+                    return (
+                      <Pressable
+                        key={b.id}
+                        onPress={() => onOpenBeacon(b.id)}
+                        style={({ pressed }) => [
+                          styles.communityCard,
+                          { borderLeftColor: meta.color },
+                          pressed && { opacity: 0.85 },
+                        ]}
+                      >
+                        <View style={styles.communityTop}>
+                          {b.author?.robloxAvatarUrl ? (
+                            <Image
+                              source={{ uri: b.author.robloxAvatarUrl }}
+                              style={styles.communityAvatar}
+                            />
+                          ) : (
+                            <View style={[styles.communityAvatarFallback, { borderColor: accent }]}>
+                              <Text style={[styles.communityAvatarChar, { color: accent }]}>
+                                {(b.author?.displayName || 'P')[0].toUpperCase()}
+                              </Text>
+                            </View>
+                          )}
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.communityAuthor} numberOfLines={1}>
+                              {b.author?.displayName || 'Player'}{' '}
+                              <Text style={styles.communityHandle}>@{b.author?.callsign}</Text>
+                            </Text>
+                            <Text style={styles.communityMeta} numberOfLines={1}>
+                              {b.sectorLabel} · {formatRelativeTime(b.createdAt)}
+                            </Text>
+                          </View>
+                          <View style={[styles.communityTypePill, { backgroundColor: `${meta.color}22` }]}>
+                            <Text style={[styles.communityTypeText, { color: meta.color }]}>
+                              {meta.short}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <Text style={styles.communityTitle} numberOfLines={2}>
+                          {b.title}
+                        </Text>
+                        <Text style={styles.communityBrief} numberOfLines={2}>
+                          {b.brief}
+                        </Text>
+
+                        <View style={styles.communityFoot}>
+                          <View style={styles.communityStat}>
+                            <Ionicons name="flame" size={13} color={COLORS.fortniteGold} />
+                            <Text style={styles.communityStatText}>
+                              {formatCompactNumber(b.flareCount)}
+                            </Text>
+                          </View>
+                          <View style={styles.communityStat}>
+                            <Ionicons name="chatbubble-ellipses" size={13} color={COLORS.textMuted} />
+                            <Text style={styles.communityStatText}>
+                              {formatCompactNumber(b.transmissionCount)}
+                            </Text>
+                          </View>
+                          <View style={[styles.squadInviteBadge, { borderColor: accent }]}>
+                            <Ionicons name="people" size={12} color={accent} />
+                            <Text style={[styles.squadInviteText, { color: accent }]}>
+                              SQUAD {b.squadMembers.length}/{b.squadMax}
+                            </Text>
+                          </View>
+                        </View>
+                      </Pressable>
+                    );
+                  })
                 )}
               </View>
 
@@ -658,42 +717,104 @@ const styles = StyleSheet.create({
     paddingBottom: 74,
   },
   wingPanel: {
-    width: 280,
-    backgroundColor: 'rgba(5, 8, 15, 0.94)',
+    width: 326,
+    backgroundColor: '#07090F',
     borderRightWidth: 1,
   },
   wingScroll: {
-    padding: 12,
-    gap: 12,
+    padding: 14,
+    gap: 14,
   },
   wingCard: {
-    backgroundColor: 'rgba(11, 15, 24, 0.92)',
+    backgroundColor: '#0D111A',
     borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 12,
-    gap: 8,
+    borderColor: 'rgba(255,255,255,0.12)',
+    padding: 14,
+    gap: 10,
   },
   wingEyebrow: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.2,
   },
   wingNewsImg: {
     width: '100%',
-    height: 110,
+    height: 128,
     backgroundColor: COLORS.bgDeep,
   },
   wingTitle: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '900',
     fontStyle: 'italic',
   },
   wingSub: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    lineHeight: 15,
+    color: '#B8C2D4',
+    fontSize: 12,
+    lineHeight: 18,
   },
+  emptyCommunityBox: {
+    padding: 12,
+    backgroundColor: '#07090F',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  communityCard: {
+    padding: 12,
+    backgroundColor: '#07090F',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderLeftWidth: 3,
+    gap: 7,
+  },
+  communityTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  communityAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 4,
+    backgroundColor: '#121722',
+  },
+  communityAvatarFallback: {
+    width: 34,
+    height: 34,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    backgroundColor: '#121722',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  communityAvatarChar: { fontSize: 14, fontWeight: '900' },
+  communityAuthor: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  communityHandle: { color: COLORS.textMuted, fontSize: 11, fontWeight: '600' },
+  communityMeta: { color: COLORS.textDim, fontSize: 11, marginTop: 1 },
+  communityTypePill: { paddingHorizontal: 7, paddingVertical: 2 },
+  communityTypeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
+  communityTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  communityBrief: { color: '#CBD5E1', fontSize: 12, lineHeight: 17 },
+  communityFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  communityStat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  communityStatText: { color: '#CBD5E1', fontSize: 11, fontWeight: '800' },
+  squadInviteBadge: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+  },
+  squadInviteText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.6 },
   poiList: { gap: 5 },
   poiRow: {
     flexDirection: 'row',

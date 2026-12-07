@@ -98,7 +98,7 @@ export function RobloxGalaxyAtlas({
     outputRange: [0.85, 0.4, 0],
   });
 
-  const stageSize = Math.max(300, Math.min(viewport.w - 28, viewport.h - 200, 820));
+  const stageSize = Math.max(300, Math.min(viewport.w - 12, viewport.h - 12, 1060));
 
   const stars = useMemo(() => {
     const arr: { x: number; y: number; r: number; o: number; color: string }[] = [];

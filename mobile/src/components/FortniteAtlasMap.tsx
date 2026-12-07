@@ -128,8 +128,9 @@ export function FortniteAtlasMap({
   });
 
   const zoom = ZOOM_LEVELS[zoomIdx];
-  const baseMapSize = Math.min(viewport.w - 24, viewport.h - 28, 760);
-  const mapSize = Math.max(280, baseMapSize * zoom);
+  // Fill the center stage cleanly with minimal wasted space across desktop, iPad, and phone
+  const baseMapSize = Math.min(viewport.w - 12, viewport.h - 12, 1060);
+  const mapSize = Math.max(300, baseMapSize * zoom);
 
   const scanY = scanlineAnim.interpolate({
     inputRange: [0, 1],
@@ -501,29 +502,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 8,
+    padding: 4,
   },
-  compass: {
-    position: 'absolute',
-    color: 'rgba(217, 255, 0, 0.55)',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 2,
-    zIndex: 4,
-  },
-  compassN: { top: 4 },
-  compassS: { bottom: 4 },
   mapFrame: {
     position: 'relative',
-    borderRadius: 6,
+    borderRadius: 4,
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'rgba(217, 255, 0, 0.65)',
-    backgroundColor: '#040C18',
-    shadowColor: '#00B2FF',
-    shadowOpacity: 0.45,
-    shadowRadius: 34,
-    elevation: 18,
+    borderWidth: 1.5,
+    borderColor: 'rgba(217, 255, 0, 0.55)',
+    backgroundColor: '#05080F',
   },
   mapImage: {
     width: '100%',

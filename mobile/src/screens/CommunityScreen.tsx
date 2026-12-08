@@ -203,18 +203,6 @@ export function CommunityScreen({
         {/* GLOBAL CHAT */}
         {subTab === 'chat' && (
           <>
-            {announcement && (
-              <View style={styles.announceCard}>
-                <View style={styles.announceBadge}>
-                  <Ionicons name="megaphone" size={12} color="#030407" />
-                  <Text style={styles.announceBadgeText}>
-                    GLOBAL ANNOUNCEMENT BY @{announcement.authorCallsign}
-                  </Text>
-                </View>
-                <Text style={styles.announceMsg}>{announcement.message}</Text>
-              </View>
-            )}
-
             <View style={styles.card}>
               {replyTo && (
                 <View style={styles.replyBanner}>

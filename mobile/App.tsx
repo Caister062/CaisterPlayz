@@ -477,6 +477,10 @@ export default function App() {
                 announcement={announcement}
                 initialTab={communitySubTab}
                 onAnnouncementChanged={setAnnouncement}
+                onPollCreated={(poll) => {
+                  setFeaturedPoll(poll);
+                  setDismissedPollId(null);
+                }}
                 onRequireAuth={() => setAuthVisible(true)}
               />
             )}
@@ -630,7 +634,7 @@ export default function App() {
         />
 
         <PollPopupCard
-          poll={tab !== 'community' && featuredPoll && featuredPoll.id !== dismissedPollId ? featuredPoll : null}
+          poll={featuredPoll && featuredPoll.id !== dismissedPollId ? featuredPoll : null}
           user={user}
           onVote={async (pollId, optionId) => {
             if (!user) {

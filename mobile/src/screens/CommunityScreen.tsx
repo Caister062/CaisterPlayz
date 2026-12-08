@@ -24,6 +24,7 @@ interface Props {
   announcement: GlobalAnnouncement | null;
   initialTab?: 'chat' | 'polls' | 'admin';
   onAnnouncementChanged: (a: GlobalAnnouncement | null) => void;
+  onPollCreated?: (poll: CommunityPoll) => void;
   onRequireAuth: () => void;
 }
 
@@ -32,6 +33,7 @@ export function CommunityScreen({
   announcement,
   initialTab = 'chat',
   onAnnouncementChanged,
+  onPollCreated,
   onRequireAuth,
 }: Props) {
   const [subTab, setSubTab] = useState<'chat' | 'polls' | 'admin'>(initialTab);
@@ -96,6 +98,7 @@ export function CommunityScreen({
     try {
       const res = await api.createPoll(pollQ, [opt1, opt2, opt3]);
       setPolls((prev) => [res.poll, ...prev]);
+      onPollCreated?.(res.poll);
       setPollQ('');
       setOpt1('');
       setOpt2('');

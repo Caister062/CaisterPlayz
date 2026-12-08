@@ -12,7 +12,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { api, GlobalAnnouncement, hydrateStoredConfig } from './src/services/api';
+import { api, CommunityPoll, GlobalAnnouncement, hydrateStoredConfig } from './src/services/api';
 import {
   Beacon,
   DraftPreload,
@@ -34,6 +34,7 @@ import { AuthGateModal } from './src/components/AuthGateModal';
 import { DropComposerModal } from './src/components/DropComposerModal';
 import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 import { BootSplashScreen } from './src/components/BootSplashScreen';
+import { PollPopupCard } from './src/components/PollPopupCard';
 
 type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
@@ -65,6 +66,8 @@ export default function App() {
   const [fortniteNews, setFortniteNews] = useState<FortniteNewsData | null>(null);
   const [fortniteShop, setFortniteShop] = useState<FortniteShopData | null>(null);
   const [announcement, setAnnouncement] = useState<GlobalAnnouncement | null>(null);
+  const [featuredPoll, setFeaturedPoll] = useState<CommunityPoll | null>(null);
+  const [dismissedPollId, setDismissedPollId] = useState<string | null>(null);
   const [mapLoading, setMapLoading] = useState(true);
   const [mapError, setMapError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -135,6 +138,7 @@ export default function App() {
       setHealth(h);
       setBeacons(b.beacons);
       setAnnouncement(comm.announcement);
+      setFeaturedPoll(comm.polls?.[0] || null);
     } catch {
       setHealth(null);
     }
@@ -622,6 +626,24 @@ export default function App() {
           }}
           onBeaconDeleted={(deletedId) => {
             setBeacons((prev) => prev.filter((x) => x.id !== deletedId));
+          }}
+        />
+
+        <PollPopupCard
+          poll={tab !== 'community' && featuredPoll && featuredPoll.id !== dismissedPollId ? featuredPoll : null}
+          user={user}
+          onVote={async (pollId, optionId) => {
+            if (!user) {
+              setAuthVisible(true);
+              return;
+            }
+            const res = await api.votePoll(pollId, optionId);
+            setFeaturedPoll(res.poll);
+          }}
+          onDismiss={() => setDismissedPollId(featuredPoll?.id || null)}
+          onOpenAllPolls={() => {
+            setCommunitySubTab('polls');
+            setTab('community');
           }}
         />
 

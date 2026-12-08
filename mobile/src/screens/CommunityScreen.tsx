@@ -326,48 +326,45 @@ export function CommunityScreen({
               </Pressable>
             </View>
 
-            {polls.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.muted}>No polls yet. Create the first one above!</Text>
-              </View>
-            ) : (
-              polls.map((poll) => {
-                const totalVotes = poll.options.reduce((sum, o) => sum + o.voterIds.length, 0);
-                return (
-                  <View key={poll.id} style={styles.card}>
-                    <View style={styles.msgTop}>
-                      <Text style={styles.pollQ}>{poll.question}</Text>
-                      {(isAdmin || user?.id === poll.author.id) && (
-                        <Pressable onPress={() => handleDeletePoll(poll.id)}>
-                          <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
-                        </Pressable>
-                      )}
-                    </View>
-                    <Text style={styles.muted}>
-                      by @{poll.author.callsign} · {formatCompactNumber(totalVotes)} votes
-                    </Text>
-                    <View style={{ gap: 8, marginTop: 4 }}>
-                      {poll.options.map((opt) => {
-                        const pct = totalVotes > 0 ? Math.round((opt.voterIds.length / totalVotes) * 100) : 0;
-                        const voted = Boolean(user && opt.voterIds.includes(user.id));
-                        return (
+            {polls.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>ACTIVE POLLS (TAP TO OPEN POPUP)</Text>
+                <View style={{ gap: 8 }}>
+                  {polls.map((poll) => {
+                    const totalVotes = poll.options.reduce((sum, o) => sum + o.voterIds.length, 0);
+                    return (
+                      <Pressable
+                        key={poll.id}
+                        onPress={() => onPollCreated?.(poll)}
+                        style={styles.pollRowBtn}
+                      >
+                        <View style={styles.pollRowBadge}>
+                          <Ionicons name="bar-chart" size={12} color="#05070A" />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.pollRowTitle} numberOfLines={1}>
+                            {poll.question}
+                          </Text>
+                          <Text style={styles.muted}>
+                            @{poll.author.callsign} · {formatCompactNumber(totalVotes)} votes
+                          </Text>
+                        </View>
+                        {(isAdmin || user?.id === poll.author.id) && (
                           <Pressable
-                            key={opt.id}
-                            onPress={() => handleVote(poll.id, opt.id)}
-                            style={[styles.pollOpt, voted && styles.pollOptVoted]}
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              handleDeletePoll(poll.id);
+                            }}
+                            style={{ padding: 6 }}
                           >
-                            <View style={[styles.pollBar, { width: `${pct}%` }]} />
-                            <Text style={styles.pollOptText}>{opt.label}</Text>
-                            <Text style={styles.pollPct}>
-                              {pct}% ({formatCompactNumber(opt.voterIds.length)})
-                            </Text>
+                            <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
                           </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                );
-              })
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
             )}
           </>
         )}
@@ -550,6 +547,26 @@ const styles = StyleSheet.create({
   },
   clearBtnText: { color: COLORS.danger, fontSize: 11, fontWeight: '900' },
   statusOk: { color: COLORS.liveGreen, fontSize: 12, fontWeight: '700' },
+  pollRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderColor: COLORS.border,
+    borderLeftColor: COLORS.fortnite,
+  },
+  pollRowBadge: {
+    width: 28,
+    height: 28,
+    backgroundColor: COLORS.fortnite,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ skewX: '-8deg' }],
+  },
+  pollRowTitle: { color: '#FFF', fontSize: 13, fontWeight: '900' },
   pollQ: { color: '#FFF', fontSize: 16, fontWeight: '900', flex: 1 },
   pollOpt: {
     position: 'relative',

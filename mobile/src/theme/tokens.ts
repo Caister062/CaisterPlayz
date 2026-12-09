@@ -13,11 +13,11 @@ export const COLORS = {
   textMuted: '#A8B3C7',
   textDim: '#64748B',
 
-  // Signature CAISTERPLAYZ Neon Lime + Sophisticated Competitive Accents
-  fortnite: '#D9FF00',
-  fortniteAlt: '#00B2FF',
-  fortniteGlow: 'rgba(217, 255, 0, 0.12)',
-  fortniteGold: '#F5B800',
+  // Signature Orange & Blue Theme with crisp Blue outlines
+  fortnite: '#FF7A00',
+  fortniteAlt: '#38BDF8',
+  fortniteGlow: 'rgba(255, 122, 0, 0.14)',
+  fortniteGold: '#FF7A00',
 
   // Roblox Hyper-Crimson + Solar Orange + Electric Violet
   roblox: '#FF1E56',

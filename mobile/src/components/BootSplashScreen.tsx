@@ -3,7 +3,11 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { COLORS } from '../theme/tokens';
 
-export function BootSplashScreen() {
+interface Props {
+  ready: boolean;
+}
+
+export function BootSplashScreen({ ready }: Props) {
   const [visible, setVisible] = useState(true);
   const [stepIdx, setStepIdx] = useState(0);
 
@@ -13,13 +17,12 @@ export function BootSplashScreen() {
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
 
   const STEPS = [
-    'OPENING DROP ATLAS...',
-    'FORTNITE & ROBLOX',
+    'CONNECTING TO LIVE FORTNITE MAP...',
+    'LOADING TODAY’S ITEM SHOP & ROBLOX...',
     'READY TO DROP',
   ];
 
   useEffect(() => {
-    if (!visible) return;
     const spin = Animated.loop(
       Animated.timing(spinAnim, {
         toValue: 1,
@@ -51,9 +54,10 @@ export function BootSplashScreen() {
       spin.stop();
       clearTimeout(t1);
     };
-  }, [visible, spinAnim, scaleAnim, barAnim]);
+  }, [spinAnim, scaleAnim, barAnim]);
 
   useEffect(() => {
+    if (!ready) return;
     const t2 = setTimeout(() => {
       setStepIdx(2);
       Animated.timing(barAnim, {
@@ -71,7 +75,7 @@ export function BootSplashScreen() {
       });
     }, 950);
     return () => clearTimeout(t2);
-  }, [barAnim, fadeAnim]);
+  }, [ready, barAnim, fadeAnim]);
 
   if (!visible) return null;
 
@@ -102,7 +106,7 @@ export function BootSplashScreen() {
                 cx={66}
                 cy={66}
                 r={58}
-                stroke={COLORS.fortnite}
+                stroke="#FF7A00"
                 strokeWidth={2.5}
                 strokeDasharray="34 14 10 14"
                 fill="none"
@@ -111,8 +115,8 @@ export function BootSplashScreen() {
                 cx={66}
                 cy={66}
                 r={46}
-                stroke="rgba(255, 30, 86, 0.55)"
-                strokeWidth={1.5}
+                stroke="#38BDF8"
+                strokeWidth={2}
                 strokeDasharray="16 12"
                 fill="none"
               />
@@ -140,7 +144,7 @@ export function BootSplashScreen() {
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: '#05070A',
     alignItems: 'center',
     justifyContent: 'center',
@@ -150,7 +154,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 28,
     height: 28,
-    borderColor: COLORS.fortnite,
+    borderColor: '#38BDF8',
   },
   cTL: { top: 24, left: 24, borderTopWidth: 3, borderLeftWidth: 3 },
   cTR: { top: 24, right: 24, borderTopWidth: 3, borderRightWidth: 3 },

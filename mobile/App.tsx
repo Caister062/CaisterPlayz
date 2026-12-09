@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
   Image,
   Pressable,
   StyleSheet,
@@ -25,6 +23,7 @@ import {
 } from './src/types';
 import { COLORS, formatCompactNumber, realmAccent } from './src/theme/tokens';
 import { isAdminCallsign } from './src/utils/moderation';
+import { HomeScreen } from './src/screens/HomeScreen';
 import { AtlasScreen } from './src/screens/AtlasScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
 import { CommandProfileScreen } from './src/screens/CommandProfileScreen';
@@ -36,7 +35,7 @@ import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 import { BootSplashScreen } from './src/components/BootSplashScreen';
 import { PollPopupCard } from './src/components/PollPopupCard';
 
-type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
+type Tab = 'home' | 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
 const NAV_ITEMS: {
   key: Tab;
@@ -45,7 +44,7 @@ const NAV_ITEMS: {
   icon: keyof typeof Ionicons.glyphMap;
   iconActive: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'atlas', label: 'World Map', shortLabel: 'MAP', icon: 'compass-outline', iconActive: 'compass' },
+  { key: 'home', label: 'Home', shortLabel: 'HOME', icon: 'home-outline', iconActive: 'home' },
   { key: 'deck', label: 'Play Deck', shortLabel: 'DECK', icon: 'albums-outline', iconActive: 'albums' },
   { key: 'community', label: 'Chat & Polls', shortLabel: 'CHAT', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
   { key: 'radar', label: 'Shop & Games', shortLabel: 'SHOP', icon: 'flame-outline', iconActive: 'flame' },
@@ -56,7 +55,7 @@ export default function App() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 960;
 
-  const [tab, setTab] = useState<Tab>('atlas');
+  const [tab, setTab] = useState<Tab>('home');
   const [communitySubTab, setCommunitySubTab] = useState<'chat' | 'polls' | 'admin'>('chat');
   const [realm, setRealm] = useState<Realm>('fortnite');
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -79,55 +78,6 @@ export default function App() {
 
   const pendingPreloadRef = useRef<DraftPreload | null>(null);
 
-  // Badass kinetic tab transition animation
-  const tabOpacity = useRef(new Animated.Value(1)).current;
-  const tabSlideY = useRef(new Animated.Value(0)).current;
-  const tabScale = useRef(new Animated.Value(1)).current;
-  const slashAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    tabOpacity.setValue(0);
-    tabSlideY.setValue(14);
-    tabScale.setValue(0.985);
-    slashAnim.setValue(0);
-
-    Animated.parallel([
-      Animated.timing(tabOpacity, {
-        toValue: 1,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(tabSlideY, {
-        toValue: 0,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(tabScale, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(slashAnim, {
-        toValue: 1,
-        duration: 280,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [tab, tabOpacity, tabSlideY, tabScale, slashAnim]);
-
-  const slashTranslateX = slashAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-width * 0.6, width * 1.2],
-  });
-  const slashOpacity = slashAnim.interpolate({
-    inputRange: [0, 0.25, 0.85, 1],
-    outputRange: [0, 0.55, 0.25, 0],
-  });
-
   const loadAll = useCallback(async () => {
     try {
       const [h, b, comm] = await Promise.all([
@@ -147,20 +97,14 @@ export default function App() {
   const loadFortniteMap = useCallback(async () => {
     setMapLoading(true);
     setMapError(null);
-    try {
-      const [mapRes, newsRes, shopRes] = await Promise.all([
-        api.liveFortniteMap(),
-        api.liveFortniteNews().catch(() => null),
-        api.liveFortniteShop().catch(() => null),
-      ]);
-      setFortniteMap(mapRes);
-      if (newsRes) setFortniteNews(newsRes);
-      if (shopRes) setFortniteShop(shopRes);
-    } catch (err: unknown) {
-      setMapError((err as Error).message);
-    } finally {
-      setMapLoading(false);
-    }
+    await Promise.all([
+      api.liveFortniteMap()
+        .then(setFortniteMap)
+        .catch((err: Error) => setMapError(err.message))
+        .finally(() => setMapLoading(false)),
+      api.liveFortniteNews().then(setFortniteNews).catch(() => {}),
+      api.liveFortniteShop().then(setFortniteShop).catch(() => {}),
+    ]);
   }, []);
 
   const bootstrap = useCallback(async () => {
@@ -234,7 +178,7 @@ export default function App() {
 
         {/* TOP NAVIGATION BAR */}
         <View style={styles.topBar}>
-          <Pressable onPress={() => setTab('atlas')} style={styles.brandRow}>
+          <Pressable onPress={() => setTab('home')} style={styles.brandRow}>
             <View style={[styles.emblemBox, { backgroundColor: accent }]}>
               <Text style={[styles.emblemText, { color: realm === 'fortnite' ? '#05070A' : '#FFF' }]}>
                 CP
@@ -422,17 +366,16 @@ export default function App() {
             </View>
           )}
 
-          {/* MAIN SCREEN CONTENT WITH KINETIC TRANSITION */}
-          <View style={[styles.main, { overflow: 'hidden', position: 'relative' }]}>
-            <Animated.View
-              style={[
-                styles.main,
-                {
-                  opacity: tabOpacity,
-                  transform: [{ translateY: tabSlideY }, { scale: tabScale }],
-                },
-              ]}
-            >
+          <View style={styles.main}>
+              {tab === 'home' && (
+                <HomeScreen
+                  map={fortniteMap}
+                  loading={mapLoading}
+                  error={mapError}
+                  retry={loadFortniteMap}
+                  openMap={() => { setRealm('fortnite'); setTab('atlas'); }}
+                />
+              )}
               {tab === 'atlas' && (
               <AtlasScreen
                 realm={realm}
@@ -508,20 +451,6 @@ export default function App() {
                 onServerUrlChanged={bootstrap}
               />
             )}
-            </Animated.View>
-
-            {/* Kinetic Neon Wipe Slash on Tab Switch */}
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.tabSlash,
-                {
-                  backgroundColor: accent,
-                  opacity: slashOpacity,
-                  transform: [{ translateX: slashTranslateX }, { skewX: '-22deg' }],
-                },
-              ]}
-            />
           </View>
         </View>
 
@@ -654,7 +583,7 @@ export default function App() {
           }}
         />
 
-        <BootSplashScreen ready={!mapLoading} />
+        <BootSplashScreen />
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -942,13 +871,6 @@ const styles = StyleSheet.create({
   },
   main: {
     flex: 1,
-  },
-  tabSlash: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 90,
-    zIndex: 50,
   },
   mobileDockWrap: {
     backgroundColor: COLORS.surface,

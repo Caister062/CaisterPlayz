@@ -1,37 +1,80 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#060a11">
     <title>CaisterPlayz</title>
-    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
-    <style id="expo-reset">
-      /* These styles make the body full-height */
-      html,
-      body {
-        height: 100%;
+    <style>
+      html, body, #root { height: 100%; }
+      body { margin: 0; overflow: hidden; background: #060a11; }
+      #root { display: flex; flex: 1; }
+      #launch {
+        box-sizing: border-box;
+        width: 100%;
+        overflow: auto;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        color: #f5f7fb;
+        font: 1rem/1.5 system-ui, sans-serif;
+        background: radial-gradient(ellipse at top left, #162a30, transparent 62%), #060a11;
       }
-      /* These styles disable body scrolling if you are using <ScrollView> */
-      body {
-        overflow: hidden;
-      }
-      /* These styles make the root element full-height */
-      #root {
-        display: flex;
-        height: 100%;
-        flex: 1;
+      #launch section { width: min(100%, 22rem); }
+      #launch h1 { margin: 0; font-size: clamp(2.4rem, 9vw, 3.8rem); line-height: 1.05; }
+      #launch .brand { color: #d9ff00; font-weight: 700; margin-bottom: .5rem; }
+      #launch .message { color: #cad3dc; }
+      #launch button {
+        min-height: 44px;
+        padding: .65rem 1.25rem;
+        border: 0;
+        border-radius: .6rem;
+        background: #d9ff00;
+        color: #10150a;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
       }
     </style>
   <link rel="icon" href="/CaisterPlayz/favicon.ico"/></head>
-
   <body>
-    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
-    <noscript>
-      You need to enable JavaScript to run this app.
-    </noscript>
-    <!-- The root element for your Expo app. -->
-    <div id="root"></div>
-  <script src="/CaisterPlayz/_expo/static/js/web/index-d543bf8d950322faa5f73c4a7321a204.js" defer></script>
+    <div id="root">
+      <main id="launch">
+        <section>
+          <div class="brand">CaisterPlayz</div>
+          <h1>Drop Atlas</h1>
+          <p id="launch-status" class="message" role="status"></p>
+          <button id="launch-retry" type="button" hidden>Try again</button>
+          <noscript>Enable JavaScript to open Drop Atlas.</noscript>
+        </section>
+      </main>
+    </div>
+    <script>
+      (() => {
+        const launch = document.getElementById('launch');
+        const status = document.getElementById('launch-status');
+        const retry = document.getElementById('launch-retry');
+        status.textContent = 'Opening your atlas…';
+        retry.onclick = () => location.reload();
+
+        function offerRetry(message) {
+          if (!launch.isConnected) return;
+          status.textContent = message;
+          retry.hidden = false;
+        }
+
+        // Metro adds the application script when exporting this template.
+        window.addEventListener('error', event => {
+          if (event.target instanceof HTMLScriptElement && event.target.src) {
+            offerRetry('The app couldn’t load. Check your connection and try again.');
+          }
+        }, true);
+
+        window.setTimeout(() => {
+          if (retry.hidden) offerRetry('Still opening. You can keep waiting or try again.');
+        }, 12000);
+      })();
+    </script>
+  <script src="/CaisterPlayz/_expo/static/js/web/index-9711ac693cd1a13958745015a6958607.js" defer></script>
 </body>
 </html>

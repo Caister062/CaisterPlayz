@@ -3,11 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { COLORS } from '../theme/tokens';
 
-interface Props {
-  ready: boolean;
-}
-
-export function BootSplashScreen({ ready }: Props) {
+export function BootSplashScreen() {
   const [visible, setVisible] = useState(true);
   const [stepIdx, setStepIdx] = useState(0);
 
@@ -17,12 +13,13 @@ export function BootSplashScreen({ ready }: Props) {
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
 
   const STEPS = [
-    'CONNECTING TO LIVE FORTNITE MAP...',
-    'LOADING TODAY’S ITEM SHOP & ROBLOX...',
+    'OPENING DROP ATLAS...',
+    'FORTNITE & ROBLOX',
     'READY TO DROP',
   ];
 
   useEffect(() => {
+    if (!visible) return;
     const spin = Animated.loop(
       Animated.timing(spinAnim, {
         toValue: 1,
@@ -54,10 +51,9 @@ export function BootSplashScreen({ ready }: Props) {
       spin.stop();
       clearTimeout(t1);
     };
-  }, [spinAnim, scaleAnim, barAnim]);
+  }, [visible, spinAnim, scaleAnim, barAnim]);
 
   useEffect(() => {
-    if (!ready) return;
     const t2 = setTimeout(() => {
       setStepIdx(2);
       Animated.timing(barAnim, {
@@ -75,7 +71,7 @@ export function BootSplashScreen({ ready }: Props) {
       });
     }, 950);
     return () => clearTimeout(t2);
-  }, [ready, barAnim, fadeAnim]);
+  }, [barAnim, fadeAnim]);
 
   if (!visible) return null;
 
@@ -144,7 +140,7 @@ export function BootSplashScreen({ ready }: Props) {
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#05070A',
     alignItems: 'center',
     justifyContent: 'center',

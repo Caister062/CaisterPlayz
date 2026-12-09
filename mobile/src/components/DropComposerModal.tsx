@@ -100,7 +100,7 @@ export function DropComposerModal({ visible, preload, onClose, onCreated }: Prop
     setCosmeticResults([]);
     setRobloxQuery('');
     setRobloxResults([]);
-    setPickedImage(null);
+    setPickedImage(preload?.mediaUrl ? { uri: preload.mediaUrl, mimeType: 'image/jpeg' } : null);
     setError(null);
   }, [visible, preload]);
 

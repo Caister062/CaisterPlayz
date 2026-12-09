@@ -21,6 +21,7 @@ import {
   ServerHealth,
 } from '../types';
 import { COLORS, formatCompactNumber } from '../theme/tokens';
+import { DropSpot3DModal } from '../components/DropSpot3DModal';
 
 interface Props {
   realm: Realm;
@@ -55,6 +56,7 @@ export function AtlasScreen({
 }: Props) {
   const { width } = useWindowDimensions();
   const [trackerOnline, setTrackerOnline] = useState(true);
+  const [show3DModal, setShow3DModal] = useState(false);
 
   const fnBeacons = useMemo(
     () => beacons.filter((b) => b.realm === 'fortnite'),
@@ -180,7 +182,22 @@ export function AtlasScreen({
           <Text style={styles.currentMapTitle}>Current Map</Text>
         </View>
         <Text style={styles.mapHint}>Tap the map to lock a landing spot</Text>
+
+        <Pressable
+          onPress={() => setShow3DModal(true)}
+          style={({ pressed }) => [styles.btn3D, pressed && { opacity: 0.85 }]}
+        >
+          <Ionicons name="cube-outline" size={18} color="#05070A" />
+          <Text style={styles.btn3DText}>3D EXAMPLE — PICK EXACT DROP SPOT</Text>
+        </Pressable>
       </View>
+
+      <DropSpot3DModal
+        visible={show3DModal}
+        mapData={fortniteMap}
+        onClose={() => setShow3DModal(false)}
+        onConfirmDrop={(preload) => onOpenComposer(preload)}
+      />
 
       {/* SCROLL DOWN #1: Current Online Players (# pill) */}
       <View style={styles.scrollHintRow}>
@@ -398,6 +415,24 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
+  },
+  btn3D: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FF7A00',
+    borderWidth: 2.5,
+    borderColor: '#38BDF8',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 999,
+  },
+  btn3DText: {
+    color: '#05070A',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.7,
   },
   scrollHintRow: {
     alignItems: 'center',

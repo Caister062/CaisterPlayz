@@ -218,4 +218,5 @@ export interface DraftPreload {
     rarity: string;
   };
   robloxGame?: RobloxGameResult;
+  mediaUrl?: string;
 }

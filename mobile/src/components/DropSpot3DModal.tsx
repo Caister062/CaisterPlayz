@@ -1,0 +1,559 @@
+import React, { useMemo, useState } from 'react';
+import {
+  GestureResponderEvent,
+  Image,
+  LayoutChangeEvent,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { DraftPreload, FortniteMapData, FortnitePoi } from '../types';
+import { COLORS } from '../theme/tokens';
+
+interface Props {
+  visible: boolean;
+  mapData: FortniteMapData | null;
+  onClose: () => void;
+  onConfirmDrop: (preload: DraftPreload) => void;
+}
+
+function findNearestPoi(pois: FortnitePoi[], mapX: number, mapY: number): FortnitePoi | null {
+  if (!pois.length) return null;
+  let best = pois[0];
+  let bestDist = Infinity;
+  for (const p of pois) {
+    const d = Math.hypot(p.mapX - mapX, p.mapY - mapY);
+    if (d < bestDist) {
+      bestDist = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Props) {
+  const [mapSize, setMapSize] = useState(320);
+  const [picked, setPicked] = useState<{
+    mapX: number;
+    mapY: number;
+    poiName: string;
+    poiId: string;
+  } | null>(null);
+  const [yaw, setYaw] = useState(0);
+  const [tilt, setTilt] = useState(52);
+  const [rangeZoom, setRangeZoom] = useState(3.4); // ~350m Fortnite render range
+  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState(false);
+
+  const mapUri = useMemo(
+    () => mapData?.images?.pois || mapData?.images?.blank || '',
+    [mapData]
+  );
+
+  const handleMapLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0) setMapSize(w);
+  };
+
+  const handlePickSpot = (e: GestureResponderEvent) => {
+    const ne = e.nativeEvent as GestureResponderEvent['nativeEvent'] & {
+      offsetX?: number;
+      offsetY?: number;
+      clientX?: number;
+      clientY?: number;
+    };
+    let lx = typeof ne.locationX === 'number' && Number.isFinite(ne.locationX) ? ne.locationX : NaN;
+    let ly = typeof ne.locationY === 'number' && Number.isFinite(ne.locationY) ? ne.locationY : NaN;
+    if (!Number.isFinite(lx) && typeof ne.offsetX === 'number') lx = ne.offsetX;
+    if (!Number.isFinite(ly) && typeof ne.offsetY === 'number') ly = ne.offsetY;
+    const el = e.currentTarget as unknown as {
+      getBoundingClientRect?: () => { left: number; top: number };
+    };
+    if (
+      (!Number.isFinite(lx) || !Number.isFinite(ly)) &&
+      typeof ne.clientX === 'number' &&
+      typeof el?.getBoundingClientRect === 'function'
+    ) {
+      const r = el.getBoundingClientRect();
+      lx = ne.clientX - r.left;
+      ly = (ne.clientY ?? 0) - r.top;
+    }
+    const safeX = Number.isFinite(lx) ? lx : mapSize / 2;
+    const safeY = Number.isFinite(ly) ? ly : mapSize / 2;
+    const mapX = Math.max(0.06, Math.min(0.94, safeX / mapSize));
+    const mapY = Math.max(0.06, Math.min(0.94, safeY / mapSize));
+    const nearest = findNearestPoi(mapData?.pois || [], mapX, mapY);
+    setPicked({
+      mapX,
+      mapY,
+      poiId: nearest?.id || 'custom_drop',
+      poiName: nearest?.name || `Spot ${(mapX * 100).toFixed(0)}, ${(mapY * 100).toFixed(0)}`,
+    });
+    setCapturedPhoto(null);
+    setYaw(0);
+  };
+
+  // Capture an in-memory render-range photo without touching any user files!
+  const handleTakePhoto = async () => {
+    if (!picked || !mapUri) return;
+    setCapturing(true);
+    try {
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const img = new window.Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            const outW = 720;
+            const outH = 440;
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve(mapUri);
+
+            // Crop around exact clicked spot within Fortnite render range
+            const cropFraction = 1 / rangeZoom;
+            const sw = img.naturalWidth * cropFraction;
+            const sh = img.naturalHeight * cropFraction * (outH / outW);
+            const sx = Math.max(0, Math.min(img.naturalWidth - sw, picked.mapX * img.naturalWidth - sw / 2));
+            const sy = Math.max(0, Math.min(img.naturalHeight - sh, picked.mapY * img.naturalHeight - sh / 2));
+
+            ctx.fillStyle = '#05070A';
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+            // Subtle dark gradient at bottom for POI readability
+            const grad = ctx.createLinearGradient(0, outH * 0.55, 0, outH);
+            grad.addColorStop(0, 'rgba(5,7,10,0)');
+            grad.addColorStop(1, 'rgba(5,7,10,0.88)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, outW, outH);
+
+            // Orange & Blue landing marker in center
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(outW / 2, outH / 2, 26, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#FF7A00';
+            ctx.beginPath();
+            ctx.arc(outW / 2, outH / 2, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Stamp POI label
+            ctx.fillStyle = '#FF7A00';
+            ctx.fillRect(20, outH - 64, 14, 42);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 26px Arial';
+            ctx.fillText(`DROP: ${picked.poiName.toUpperCase()}`, 44, outH - 36);
+            ctx.fillStyle = '#38BDF8';
+            ctx.font = 'bold 14px Arial';
+            ctx.fillText('3D RENDER RANGE SNAPSHOT · CAISTERPLAYZ', 44, outH - 18);
+
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+          };
+          img.onerror = () => resolve(mapUri);
+          img.src = mapUri;
+        });
+        setCapturedPhoto(dataUrl);
+      } else {
+        setCapturedPhoto(mapUri);
+      }
+    } finally {
+      setCapturing(false);
+    }
+  };
+
+  const handleUseSpot = () => {
+    if (!picked) return;
+    onConfirmDrop({
+      realm: 'fortnite',
+      signalType: 'squad_call',
+      mapX: picked.mapX,
+      mapY: picked.mapY,
+      sectorId: picked.poiId,
+      sectorLabel: picked.poiName,
+      mediaUrl: capturedPhoto || undefined,
+    });
+    onClose();
+  };
+
+  const renderRangeMeters = Math.round(1200 / rangeZoom);
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.eyebrow}>3D EXAMPLE · RENDER RANGE VIEW</Text>
+              <Text style={styles.title}>
+                {picked ? `Dropping at ${picked.poiName}` : 'Tap Any Spot on the Map'}
+              </Text>
+            </View>
+            <Pressable onPress={onClose} style={styles.closeBtn}>
+              <Ionicons name="close" size={20} color="#FFF" />
+            </Pressable>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+            {!picked ? (
+              <>
+                <Text style={styles.hint}>
+                  Click the exact building or POI on the map to open the 3D render-range view.
+                </Text>
+                <View style={styles.mapBox} onLayout={handleMapLayout}>
+                  <Pressable onPress={handlePickSpot} style={{ width: mapSize, height: mapSize }}>
+                    {!!mapUri && (
+                      <Image source={{ uri: mapUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                    )}
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                {/* LIVE 3D RENDER-RANGE VIEWPORT */}
+                <View style={styles.viewport3D}>
+                  {Platform.OS === 'web' ? (
+                    <View
+                      style={
+                        {
+                          width: '100%',
+                          height: '100%',
+                          perspective: '850px',
+                          overflow: 'hidden',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        } as any
+                      }
+                    >
+                      <img
+                        src={mapUri}
+                        alt={picked.poiName}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          transformOrigin: `${picked.mapX * 100}% ${picked.mapY * 100}%`,
+                          transform: `rotateX(${tilt}deg) rotateZ(${yaw}deg) scale(${rangeZoom})`,
+                          transition: 'transform 220ms ease-out',
+                        }}
+                      />
+                    </View>
+                  ) : (
+                    <Image
+                      source={{ uri: mapUri }}
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { transform: [{ scale: rangeZoom }] },
+                      ]}
+                      resizeMode="cover"
+                    />
+                  )}
+
+                  {/* 3D Drop Beacon Pillar in center */}
+                  <View pointerEvents="none" style={styles.beaconPillarWrap}>
+                    <View style={styles.beaconBeam} />
+                    <View style={styles.beaconRing} />
+                    <View style={styles.beaconDot} />
+                  </View>
+
+                  <View pointerEvents="none" style={styles.hudTop}>
+                    <View style={styles.hudPill}>
+                      <Text style={styles.hudPillText}>
+                        3D VIEW · {renderRangeMeters}m RENDER RANGE
+                      </Text>
+                    </View>
+                    <View style={[styles.hudPill, { borderColor: '#FF7A00' }]}>
+                      <Text style={[styles.hudPillText, { color: '#FF7A00' }]}>
+                        {picked.poiName.toUpperCase()}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* 3D Camera Controls */}
+                <View style={styles.controlsRow}>
+                  <Pressable onPress={() => setYaw((y) => y - 25)} style={styles.ctrlBtn}>
+                    <Ionicons name="refresh-outline" size={16} color="#38BDF8" />
+                    <Text style={styles.ctrlText}>ROTATE L</Text>
+                  </Pressable>
+                  <Pressable onPress={() => setYaw((y) => y + 25)} style={styles.ctrlBtn}>
+                    <Ionicons name="reload-outline" size={16} color="#38BDF8" />
+                    <Text style={styles.ctrlText}>ROTATE R</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setTilt((t) => (t === 52 ? 24 : 52))}
+                    style={styles.ctrlBtn}
+                  >
+                    <Text style={styles.ctrlText}>{tilt === 52 ? '3D TILT' : 'TOP VIEW'}</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setRangeZoom((z) => (z >= 4.5 ? 2.6 : z + 0.9))}
+                    style={styles.ctrlBtn}
+                  >
+                    <Text style={styles.ctrlText}>ZOOM {rangeZoom.toFixed(1)}x</Text>
+                  </Pressable>
+                </View>
+
+                {/* Take In-Memory Photo (No files saved!) */}
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={() => {
+                      setPicked(null);
+                      setCapturedPhoto(null);
+                    }}
+                    style={styles.backBtn}
+                  >
+                    <Text style={styles.backBtnText}>PICK NEW SPOT</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={handleTakePhoto}
+                    disabled={capturing}
+                    style={styles.photoBtn}
+                  >
+                    <Ionicons name="camera" size={16} color="#05070A" />
+                    <Text style={styles.photoBtnText}>
+                      {capturedPhoto ? 'RETAKE PHOTO' : 'TAKE PHOTO'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* Captured In-Memory Snapshot Preview */}
+                {capturedPhoto && (
+                  <View style={styles.previewCard}>
+                    <Text style={styles.previewLbl}>
+                      CAPTURED DROP PHOTO (IN-MEMORY · NO FILES SAVED)
+                    </Text>
+                    <Image
+                      source={{ uri: capturedPhoto }}
+                      style={styles.previewImg}
+                      resizeMode="cover"
+                    />
+                    <Pressable onPress={handleUseSpot} style={styles.confirmBtn}>
+                      <Ionicons name="checkmark-circle" size={18} color="#05070A" />
+                      <Text style={styles.confirmBtnText}>
+                        POST THIS LANDING SPOT ({picked.poiName.toUpperCase()})
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 14, 0.88)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 14,
+  },
+  sheet: {
+    width: '100%',
+    maxWidth: 640,
+    maxHeight: '92%',
+    backgroundColor: COLORS.surface,
+    borderWidth: 2.5,
+    borderColor: '#38BDF8',
+    overflow: 'hidden',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+  },
+  eyebrow: {
+    color: '#38BDF8',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+  },
+  title: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '900',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    padding: 16,
+    gap: 12,
+  },
+  hint: {
+    color: COLORS.textMuted,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  mapBox: {
+    width: '100%',
+    borderWidth: 2,
+    borderColor: '#38BDF8',
+    overflow: 'hidden',
+    backgroundColor: COLORS.bgDeep,
+  },
+  viewport3D: {
+    width: '100%',
+    height: 320,
+    backgroundColor: '#040914',
+    borderWidth: 2.5,
+    borderColor: '#38BDF8',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  beaconPillarWrap: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  beaconBeam: {
+    position: 'absolute',
+    width: 4,
+    height: 120,
+    bottom: '50%',
+    backgroundColor: 'rgba(255, 122, 0, 0.75)',
+  },
+  beaconRing: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: '#38BDF8',
+    backgroundColor: 'rgba(255, 122, 0, 0.2)',
+  },
+  beaconDot: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#FF7A00',
+  },
+  hudTop: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    right: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  hudPill: {
+    backgroundColor: 'rgba(5, 7, 10, 0.85)',
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  hudPillText: {
+    color: '#38BDF8',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  ctrlBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 9,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+  },
+  ctrlText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  backBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+  },
+  backBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  photoBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    backgroundColor: '#FF7A00',
+  },
+  photoBtnText: {
+    color: '#05070A',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  previewCard: {
+    padding: 12,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+    gap: 10,
+  },
+  previewLbl: {
+    color: '#38BDF8',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+  },
+  previewImg: {
+    width: '100%',
+    height: 190,
+    backgroundColor: '#000',
+  },
+  confirmBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    backgroundColor: '#FF7A00',
+  },
+  confirmBtnText: {
+    color: '#05070A',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+});

@@ -356,13 +356,23 @@ export const api = {
     bio?: string;
     epicName?: string;
     robloxUsername?: string;
+    customAvatarUrl?: string;
+    bannerUrl?: string;
   }) => {
     const db = await loadDb();
     const user = db.users.find((u) => u.id === currentUserId);
     if (!user) throw new Error('Sign in first');
-    if (payload.displayName !== undefined) user.displayName = payload.displayName.trim();
-    if (payload.bio !== undefined) user.bio = payload.bio.trim();
+    if (payload.displayName !== undefined) {
+      assertCleanText(payload.displayName, 'Display name');
+      user.displayName = payload.displayName.trim();
+    }
+    if (payload.bio !== undefined) {
+      assertCleanText(payload.bio, 'Bio');
+      user.bio = payload.bio.trim();
+    }
     if (payload.epicName !== undefined) user.epicName = payload.epicName.trim();
+    if (payload.customAvatarUrl !== undefined) user.customAvatarUrl = payload.customAvatarUrl;
+    if (payload.bannerUrl !== undefined) user.bannerUrl = payload.bannerUrl;
     if (payload.robloxUsername !== undefined) {
       const nextRbx = payload.robloxUsername.trim();
       if (!nextRbx) {
@@ -793,14 +803,22 @@ export const api = {
   votePoll: async (pollId: string, optionId: string) => {
     const db = await loadDb();
     if (!currentUserId) throw new Error('Sign in first to vote.');
-    const poll = (db.polls || []).find((p) => p.id === pollId);
-    if (!poll) throw new Error('Poll not found.');
-    for (const opt of poll.options) {
-      opt.voterIds = opt.voterIds.filter((id) => id !== currentUserId);
-      if (opt.id === optionId) opt.voterIds.push(currentUserId);
-    }
+    const idx = (db.polls || []).findIndex((p) => p.id === pollId);
+    if (idx === -1) throw new Error('Poll not found.');
+    const poll = db.polls[idx];
+    const updatedPoll: CommunityPoll = {
+      ...poll,
+      options: poll.options.map((opt) => {
+        const filtered = opt.voterIds.filter((id) => id !== currentUserId);
+        return {
+          ...opt,
+          voterIds: opt.id === optionId ? [...filtered, currentUserId!] : filtered,
+        };
+      }),
+    };
+    db.polls[idx] = updatedPoll;
     await saveDb(db);
-    return { poll };
+    return { poll: updatedPoll };
   },
 
   deletePoll: async (pollId: string) => {

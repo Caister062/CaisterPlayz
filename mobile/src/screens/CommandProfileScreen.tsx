@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { api, saveServerUrl } from '../services/api';
 import { getApiBaseUrl } from '../config';
 import { Beacon, ServerHealth, UserProfile } from '../types';
@@ -40,6 +41,8 @@ export function CommandProfileScreen({
   const [epicName, setEpicName] = useState(user?.epicName || '');
   const [robloxUsername, setRobloxUsername] = useState(user?.robloxUsername || '');
   const [bio, setBio] = useState(user?.bio || '');
+  const [customAvatarUrl, setCustomAvatarUrl] = useState(user?.customAvatarUrl || '');
+  const [bannerUrl, setBannerUrl] = useState(user?.bannerUrl || '');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [serverInput, setServerInput] = useState(getApiBaseUrl());
@@ -49,6 +52,8 @@ export function CommandProfileScreen({
     setEpicName(user?.epicName || '');
     setRobloxUsername(user?.robloxUsername || '');
     setBio(user?.bio || '');
+    setCustomAvatarUrl(user?.customAvatarUrl || '');
+    setBannerUrl(user?.bannerUrl || '');
 
     if (!user) {
       setMyBeacons([]);
@@ -64,6 +69,33 @@ export function CommandProfileScreen({
       .catch(() => {});
   }, [user]);
 
+  const handlePickProfileMedia = async (kind: 'avatar' | 'banner') => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setMsg('Photo permission is needed to pick an image.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.8,
+      allowsEditing: true,
+    });
+    if (!result.canceled && result.assets[0]) {
+      const uploaded = await api.uploadImage(result.assets[0]);
+      if (kind === 'avatar') {
+        setCustomAvatarUrl(uploaded.url);
+        const res = await api.updateProfile({ customAvatarUrl: uploaded.url });
+        onUserUpdated(res.user);
+        setMsg('Profile picture updated!');
+      } else {
+        setBannerUrl(uploaded.url);
+        const res = await api.updateProfile({ bannerUrl: uploaded.url });
+        onUserUpdated(res.user);
+        setMsg('Profile banner updated!');
+      }
+    }
+  };
+
   const handleSaveProfile = async () => {
     setSaving(true);
     setMsg(null);
@@ -73,9 +105,11 @@ export function CommandProfileScreen({
         epicName,
         robloxUsername,
         bio,
+        customAvatarUrl,
+        bannerUrl,
       });
       onUserUpdated(res.user);
-      setMsg('Profile synced & Roblox identity verified live.');
+      setMsg('Profile saved!');
     } catch (err: unknown) {
       setMsg((err as Error).message);
     } finally {
@@ -139,21 +173,48 @@ export function CommandProfileScreen({
         </View>
       ) : (
         <>
-          {/* Identity Card */}
+          {/* Identity Card with Custom Banner & Avatar */}
           <View style={styles.profileCard}>
-            <View style={styles.profileTop}>
-              {user.robloxAvatarUrl ? (
-                <Image source={{ uri: user.robloxAvatarUrl }} style={styles.avatar} />
+            <Pressable
+              onPress={() => handlePickProfileMedia('banner')}
+              style={styles.bannerWrap}
+            >
+              {bannerUrl ? (
+                <Image source={{ uri: bannerUrl }} style={styles.bannerImg} resizeMode="cover" />
               ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={styles.avatarLetter}>
-                    {user.displayName[0]?.toUpperCase() || 'C'}
-                  </Text>
+                <View style={styles.bannerEmpty}>
+                  <Ionicons name="image-outline" size={20} color={COLORS.fortnite} />
+                  <Text style={styles.bannerEmptyText}>TAP TO UPLOAD PROFILE BANNER</Text>
                 </View>
               )}
+              <View style={styles.editBannerTag}>
+                <Ionicons name="camera" size={12} color="#05070A" />
+                <Text style={styles.editBannerText}>CHANGE BANNER</Text>
+              </View>
+            </Pressable>
+
+            <View style={styles.profileTop}>
+              <Pressable onPress={() => handlePickProfileMedia('avatar')} style={{ position: 'relative' }}>
+                {customAvatarUrl || user.robloxAvatarUrl ? (
+                  <Image
+                    source={{ uri: customAvatarUrl || user.robloxAvatarUrl }}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Text style={styles.avatarLetter}>
+                      {user.displayName[0]?.toUpperCase() || 'C'}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.avatarEditBadge}>
+                  <Ionicons name="camera" size={11} color="#05070A" />
+                </View>
+              </Pressable>
               <View style={{ flex: 1 }}>
                 <Text style={styles.profileName}>{user.displayName}</Text>
                 <Text style={styles.profileHandle}>@{user.callsign}</Text>
+                {!!user.bio && <Text style={styles.profileBio}>{user.bio}</Text>}
                 <View style={styles.badgeRow}>
                   {user.hasAppleSignIn && (
                     <View style={styles.applePill}>
@@ -335,13 +396,63 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   profileCard: {
-    padding: 22,
+    padding: 20,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderLeftWidth: 4,
     borderColor: COLORS.border,
     borderLeftColor: COLORS.fortnite,
     gap: 16,
+  },
+  bannerWrap: {
+    width: '100%',
+    height: 150,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  bannerImg: { width: '100%', height: '100%' },
+  bannerEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  bannerEmptyText: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  editBannerTag: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.fortnite,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  editBannerText: { color: '#05070A', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 24,
+    height: 24,
+    backgroundColor: COLORS.fortnite,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileBio: {
+    color: '#CBD5E1',
+    fontSize: 12,
+    marginTop: 4,
+    lineHeight: 17,
   },
   profileTop: {
     flexDirection: 'row',

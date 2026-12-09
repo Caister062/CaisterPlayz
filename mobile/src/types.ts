@@ -19,6 +19,8 @@ export interface UserProfile {
   robloxDisplayName: string;
   robloxAvatarUrl: string;
   robloxVerifiedBadge: boolean;
+  customAvatarUrl?: string;
+  bannerUrl?: string;
   bio: string;
   createdAt: string;
 }

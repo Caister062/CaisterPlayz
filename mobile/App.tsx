@@ -334,8 +334,11 @@ export default function App() {
               onPress={() => (user ? setTab('command') : setAuthVisible(true))}
               style={styles.profilePill}
             >
-              {user?.robloxAvatarUrl ? (
-                <Image source={{ uri: user.robloxAvatarUrl }} style={styles.pillAvatar} />
+              {user?.customAvatarUrl || user?.robloxAvatarUrl ? (
+                <Image
+                  source={{ uri: user.customAvatarUrl || user.robloxAvatarUrl }}
+                  style={styles.pillAvatar}
+                />
               ) : (
                 <View style={[styles.pillAvatarFallback, { borderColor: accent }]}>
                   <Text style={[styles.pillAvatarChar, { color: accent }]}>

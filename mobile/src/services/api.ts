@@ -839,13 +839,24 @@ export const api = {
   // 100% REAL LIVE FORTNITE & ROBLOX APIs (ZERO MOCK DATA, NO LOCALHOST!)
   // ========================================================================
   liveFortniteMap: async (): Promise<FortniteMapData> => {
-    const json = await fetchJson<{
+    type MapResponse = {
       data?: {
         images?: { blank?: string; pois?: string };
         pois?: { id: string; name: string; location: { x: number; y: number; z: number } }[];
       };
-    }>('https://fortnite-api.com/v1/map');
-    const raw = json.data || {};
+    };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    let json: MapResponse;
+    try {
+      json = await fetchJson<MapResponse>('https://fortnite-api.com/v1/map', { signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+    const raw = json.data;
+    if (!raw || (!raw.images?.blank && !raw.images?.pois && !raw.pois?.length)) {
+      throw new Error('The Fortnite map feed is empty. Try again shortly.');
+    }
     const WORLD_HALF = 135000;
     const clamp = (v: number) => Math.max(0.06, Math.min(0.94, v));
     const pois = (raw.pois || [])

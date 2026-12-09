@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
   Image,
   Pressable,
   StyleSheet,
@@ -79,55 +77,6 @@ export default function App() {
   const [activeBeaconId, setActiveBeaconId] = useState<string | null>(null);
 
   const pendingPreloadRef = useRef<DraftPreload | null>(null);
-
-  // Badass kinetic tab transition animation
-  const tabOpacity = useRef(new Animated.Value(1)).current;
-  const tabSlideY = useRef(new Animated.Value(0)).current;
-  const tabScale = useRef(new Animated.Value(1)).current;
-  const slashAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    tabOpacity.setValue(0);
-    tabSlideY.setValue(14);
-    tabScale.setValue(0.985);
-    slashAnim.setValue(0);
-
-    Animated.parallel([
-      Animated.timing(tabOpacity, {
-        toValue: 1,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(tabSlideY, {
-        toValue: 0,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(tabScale, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(slashAnim, {
-        toValue: 1,
-        duration: 280,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [tab, tabOpacity, tabSlideY, tabScale, slashAnim]);
-
-  const slashTranslateX = slashAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-width * 0.6, width * 1.2],
-  });
-  const slashOpacity = slashAnim.interpolate({
-    inputRange: [0, 0.25, 0.85, 1],
-    outputRange: [0, 0.55, 0.25, 0],
-  });
 
   const loadAll = useCallback(async () => {
     try {
@@ -417,17 +366,7 @@ export default function App() {
             </View>
           )}
 
-          {/* MAIN SCREEN CONTENT WITH KINETIC TRANSITION */}
-          <View style={[styles.main, { overflow: 'hidden', position: 'relative' }]}>
-            <Animated.View
-              style={[
-                styles.main,
-                {
-                  opacity: tabOpacity,
-                  transform: [{ translateY: tabSlideY }, { scale: tabScale }],
-                },
-              ]}
-            >
+          <View style={styles.main}>
               {tab === 'home' && (
                 <HomeScreen
                   map={fortniteMap}
@@ -512,20 +451,6 @@ export default function App() {
                 onServerUrlChanged={bootstrap}
               />
             )}
-            </Animated.View>
-
-            {/* Kinetic Neon Wipe Slash on Tab Switch */}
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.tabSlash,
-                {
-                  backgroundColor: accent,
-                  opacity: slashOpacity,
-                  transform: [{ translateX: slashTranslateX }, { skewX: '-22deg' }],
-                },
-              ]}
-            />
           </View>
         </View>
 
@@ -946,13 +871,6 @@ const styles = StyleSheet.create({
   },
   main: {
     flex: 1,
-  },
-  tabSlash: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 90,
-    zIndex: 50,
   },
   mobileDockWrap: {
     backgroundColor: COLORS.surface,

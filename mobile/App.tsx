@@ -147,20 +147,14 @@ export default function App() {
   const loadFortniteMap = useCallback(async () => {
     setMapLoading(true);
     setMapError(null);
-    try {
-      const [mapRes, newsRes, shopRes] = await Promise.all([
-        api.liveFortniteMap(),
-        api.liveFortniteNews().catch(() => null),
-        api.liveFortniteShop().catch(() => null),
-      ]);
-      setFortniteMap(mapRes);
-      if (newsRes) setFortniteNews(newsRes);
-      if (shopRes) setFortniteShop(shopRes);
-    } catch (err: unknown) {
-      setMapError((err as Error).message);
-    } finally {
-      setMapLoading(false);
-    }
+    await Promise.all([
+      api.liveFortniteMap()
+        .then(setFortniteMap)
+        .catch((err: Error) => setMapError(err.message))
+        .finally(() => setMapLoading(false)),
+      api.liveFortniteNews().then(setFortniteNews).catch(() => {}),
+      api.liveFortniteShop().then(setFortniteShop).catch(() => {}),
+    ]);
   }, []);
 
   const bootstrap = useCallback(async () => {
@@ -654,7 +648,7 @@ export default function App() {
           }}
         />
 
-        <BootSplashScreen ready={!mapLoading} />
+        <BootSplashScreen />
       </SafeAreaView>
     </SafeAreaProvider>
   );

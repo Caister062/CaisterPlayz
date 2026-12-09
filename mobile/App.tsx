@@ -206,401 +206,43 @@ export default function App() {
       <SafeAreaView style={styles.root} edges={['top']}>
         <StatusBar style="light" />
 
-        {/* GLOBAL ANNOUNCEMENT BANNER (Posted by Admin @caister_fn) */}
-        {announcement && (
-          <Pressable
-            onPress={() => {
-              setCommunitySubTab('chat');
-              setTab('community');
-            }}
-            style={({ pressed }) => [styles.globalAnnounceBar, pressed && { opacity: 0.9 }]}
-          >
-            <View style={styles.globalAnnounceCenter}>
-              <View style={styles.globalBadge}>
-                <Ionicons name="megaphone" size={11} color="#05070A" />
-                <Text style={styles.globalBadgeText}>ANNOUNCEMENT</Text>
-              </View>
-              <Text style={styles.globalAnnounceText} numberOfLines={1}>
-                <Text style={styles.globalAnnounceAuthor}>@{announcement.authorCallsign}</Text>
-                {'  ·  '}
-                {announcement.message}
-              </Text>
-              <View style={styles.globalReplyPill}>
-                <Text style={styles.globalAnnounceReply}>REPLY →</Text>
-              </View>
-            </View>
-          </Pressable>
-        )}
-
-        {/* TOP NAVIGATION BAR */}
+        {/* TOP NAVIGATION BAR (World Map Only) */}
         <View style={styles.topBar}>
-          <Pressable onPress={() => setTab('atlas')} style={styles.brandRow}>
+          <View style={styles.brandRow}>
             <View style={[styles.emblemBox, { backgroundColor: accent }]}>
-              <Text style={[styles.emblemText, { color: realm === 'fortnite' ? '#05070A' : '#FFF' }]}>
-                CP
-              </Text>
+              <Text style={[styles.emblemText, { color: '#05070A' }]}>CP</Text>
             </View>
             <View>
               <Text style={styles.brandTitle}>CAISTERPLAYZ</Text>
               <View style={styles.subRow}>
                 <View style={styles.liveDot} />
-                <Text style={styles.brandSub}>
-                  {formatCompactNumber(beacons.length)} Live Posts · Fortnite & Roblox
-                </Text>
+                <Text style={styles.brandSub}>World Map</Text>
               </View>
             </View>
-          </Pressable>
-
-          {/* Desktop Center Horizontal Nav (Only World Map enabled) */}
-          {isDesktop && (
-            <View style={styles.topNavPill}>
-              {NAV_ITEMS.map((item) => {
-                const active = tab === item.key;
-                const disabled = item.key !== 'atlas';
-                return (
-                  <Pressable
-                    key={item.key}
-                    disabled={disabled}
-                    onPress={() => {
-                      if (!disabled) setTab(item.key);
-                    }}
-                    style={({ pressed }) => [
-                      styles.topNavItem,
-                      active && { backgroundColor: accent },
-                      disabled && { opacity: 0.32 },
-                      !disabled && pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.topNavText,
-                        active && { color: realm === 'fortnite' ? '#05070A' : '#FFFFFF' },
-                      ]}
-                    >
-                      {item.label.toUpperCase()}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-
-          {/* Right Utility Controls */}
-          <View style={styles.rightControls}>
-            {isDesktop && (
-              <Pressable
-                onPress={() =>
-                  handleRequestDeploy({
-                    realm,
-                    mapX: 0.5,
-                    mapY: 0.5,
-                    sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.newPostTopBtn,
-                  { backgroundColor: accent },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons
-                  name="add"
-                  size={16}
-                  color={realm === 'fortnite' ? '#05070A' : '#FFF'}
-                />
-                <Text
-                  style={[
-                    styles.newPostTopText,
-                    { color: realm === 'fortnite' ? '#05070A' : '#FFF' },
-                  ]}
-                >
-                  NEW POST
-                </Text>
-              </Pressable>
-            )}
-
-            {isAdmin && (
-              <Pressable
-                onPress={() => {
-                  setCommunitySubTab('admin');
-                  setTab('community');
-                }}
-                style={styles.adminTopBtn}
-              >
-                <Ionicons name="shield-checkmark" size={13} color="#05070A" />
-                <Text style={styles.adminTopText}>ADMIN</Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={() => (user ? setTab('command') : setAuthVisible(true))}
-              style={styles.profilePill}
-            >
-              {user?.customAvatarUrl || user?.robloxAvatarUrl ? (
-                <Image
-                  source={{ uri: user.customAvatarUrl || user.robloxAvatarUrl }}
-                  style={styles.pillAvatar}
-                />
-              ) : (
-                <View style={[styles.pillAvatarFallback, { borderColor: accent }]}>
-                  <Text style={[styles.pillAvatarChar, { color: accent }]}>
-                    {(user?.displayName || 'S')[0].toUpperCase()}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.pillTextWrap}>
-                <Text style={styles.pillName} numberOfLines={1}>
-                  {user ? user.displayName : 'Sign In'}
-                </Text>
-                {user && (
-                  <Text style={styles.pillHandle} numberOfLines={1}>
-                    @{user.callsign}
-                  </Text>
-                )}
-              </View>
-            </Pressable>
           </View>
         </View>
 
-        {/* BODY: DESKTOP LEFT RAIL + MAIN STAGE */}
+        {/* BODY: PURE WORLD MAP STAGE */}
         <View style={styles.bodyRow}>
-          {isDesktop && (
-            <View style={styles.leftSidebar}>
-              <View style={styles.sideNavGroup}>
-                <Text style={styles.sideSectionLbl}>NAVIGATION</Text>
-                {NAV_ITEMS.map((item) => {
-                  const active = tab === item.key;
-                  const disabled = item.key !== 'atlas';
-                  return (
-                    <Pressable
-                      key={item.key}
-                      disabled={disabled}
-                      onPress={() => {
-                        if (!disabled) setTab(item.key);
-                      }}
-                      style={({ pressed }) => [
-                        styles.sideNavBtn,
-                        active && [styles.sideNavBtnActive, { borderLeftColor: accent }],
-                        disabled && { opacity: 0.32 },
-                        !disabled && pressed && { opacity: 0.85 },
-                      ]}
-                    >
-                      <Ionicons
-                        name={disabled ? 'lock-closed-outline' : active ? item.iconActive : item.icon}
-                        size={18}
-                        color={active ? accent : COLORS.textMuted}
-                      />
-                      <Text style={[styles.sideNavText, active && { color: '#FFFFFF' }]}>
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Bottom "Live Now" Card in Left Sidebar (Higgsfield inspired, 100% Real Data!) */}
-              {featuredNews && (
-                <Pressable
-                  onPress={() => setTab('radar')}
-                  style={styles.nowFeaturedCard}
-                >
-                  <View style={styles.nowHeader}>
-                    <View style={styles.liveDot} />
-                    <Text style={styles.nowLabel}>LIVE IN FORTNITE</Text>
-                  </View>
-                  {!!featuredNews.image && (
-                    <Image
-                      source={{ uri: featuredNews.image }}
-                      style={styles.nowImg}
-                      resizeMode="cover"
-                    />
-                  )}
-                  <Text style={styles.nowTitle} numberOfLines={2}>
-                    {featuredNews.title}
-                  </Text>
-                  <Text style={styles.nowSub} numberOfLines={2}>
-                    {featuredNews.body}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-
-          {/* MAIN SCREEN CONTENT WITH KINETIC TRANSITION */}
-          <View style={[styles.main, { overflow: 'hidden', position: 'relative' }]}>
-            <Animated.View
-              style={[
-                styles.main,
-                {
-                  opacity: tabOpacity,
-                  transform: [{ translateY: tabSlideY }, { scale: tabScale }],
-                },
-              ]}
-            >
-              {tab === 'atlas' && (
-              <AtlasScreen
-                realm={realm}
-                onChangeRealm={setRealm}
-                beacons={beacons}
-                fortniteMap={fortniteMap}
-                fortniteNews={fortniteNews}
-                fortniteShop={fortniteShop}
-                health={health}
-                mapLoading={mapLoading}
-                mapError={mapError}
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                onRetryMap={loadFortniteMap}
-                onOpenComposer={handleRequestDeploy}
-                onOpenBeacon={setActiveBeaconId}
-              />
-            )}
-
-            {tab === 'deck' && (
-              <SpotlightDeckScreen
-                beacons={beacons}
-                fortniteNews={fortniteNews}
-                fortniteShop={fortniteShop}
-                onOpenBeacon={setActiveBeaconId}
-                onDropWithPreload={(preload) => {
-                  setRealm(preload.realm);
-                  setTab('atlas');
-                  handleRequestDeploy(preload);
-                }}
-                onOpenNewPost={() =>
-                  handleRequestDeploy({
-                    realm,
-                    mapX: 0.5,
-                    mapY: 0.5,
-                    sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
-                  })
-                }
-              />
-            )}
-
-            {tab === 'community' && (
-              <CommunityScreen
-                user={user}
-                announcement={announcement}
-                initialTab={communitySubTab}
-                onAnnouncementChanged={setAnnouncement}
-                onPollCreated={(poll) => {
-                  setFeaturedPoll(poll);
-                  setDismissedPollId(null);
-                }}
-                onRequireAuth={() => setAuthVisible(true)}
-              />
-            )}
-
-            {tab === 'radar' && (
-              <RadarScreen
-                onDropWithPreload={(preload) => {
-                  setRealm(preload.realm);
-                  setTab('atlas');
-                  handleRequestDeploy(preload);
-                }}
-              />
-            )}
-
-            {tab === 'command' && (
-              <CommandProfileScreen
-                user={user}
-                health={health}
-                onRequireAuth={() => setAuthVisible(true)}
-                onUserUpdated={setUser}
-                onOpenBeacon={setActiveBeaconId}
-                onServerUrlChanged={bootstrap}
-              />
-            )}
-            </Animated.View>
-
-            {/* Kinetic Neon Wipe Slash on Tab Switch */}
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.tabSlash,
-                {
-                  backgroundColor: accent,
-                  opacity: slashOpacity,
-                  transform: [{ translateX: slashTranslateX }, { skewX: '-22deg' }],
-                },
-              ]}
+          <View style={styles.main}>
+            <AtlasScreen
+              realm={realm}
+              onChangeRealm={setRealm}
+              beacons={beacons}
+              fortniteMap={fortniteMap}
+              fortniteNews={fortniteNews}
+              fortniteShop={fortniteShop}
+              health={health}
+              mapLoading={mapLoading}
+              mapError={mapError}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              onRetryMap={loadFortniteMap}
+              onOpenComposer={handleRequestDeploy}
+              onOpenBeacon={setActiveBeaconId}
             />
           </View>
         </View>
-
-        {/* MOBILE BOTTOM DOCK (Only on mobile/narrow viewports — desktop uses the left sidebar & top nav!) */}
-        {!isDesktop && (
-          <SafeAreaView edges={['bottom']} style={styles.mobileDockWrap}>
-            <View style={styles.mobileDock}>
-              {NAV_ITEMS.slice(0, 2).map((item) => {
-                const active = tab === item.key;
-                const disabled = item.key !== 'atlas';
-                return (
-                  <Pressable
-                    key={item.key}
-                    disabled={disabled}
-                    onPress={() => {
-                      if (!disabled) setTab(item.key);
-                    }}
-                    style={[styles.mobileDockBtn, disabled && { opacity: 0.32 }]}
-                  >
-                    <Ionicons
-                      name={disabled ? 'lock-closed-outline' : active ? item.iconActive : item.icon}
-                      size={20}
-                      color={active ? accent : COLORS.textMuted}
-                    />
-                    <Text style={[styles.mobileDockLbl, active && { color: accent }]}>
-                      {item.shortLabel}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-
-              <Pressable
-                onPress={() =>
-                  handleRequestDeploy({
-                    realm,
-                    mapX: 0.5,
-                    mapY: 0.5,
-                    sectorLabel: realm === 'fortnite' ? 'Center of Map' : 'Roleplay',
-                  })
-                }
-                style={[styles.mobilePostBtn, { backgroundColor: accent }]}
-              >
-                <Ionicons
-                  name="add"
-                  size={22}
-                  color={realm === 'fortnite' ? '#05070A' : '#FFF'}
-                />
-              </Pressable>
-
-              {NAV_ITEMS.slice(2, 4).map((item) => {
-                const active = tab === item.key;
-                const disabled = item.key !== 'atlas';
-                return (
-                  <Pressable
-                    key={item.key}
-                    disabled={disabled}
-                    onPress={() => {
-                      if (!disabled) setTab(item.key);
-                    }}
-                    style={[styles.mobileDockBtn, disabled && { opacity: 0.32 }]}
-                  >
-                    <Ionicons
-                      name={disabled ? 'lock-closed-outline' : active ? item.iconActive : item.icon}
-                      size={20}
-                      color={active ? accent : COLORS.textMuted}
-                    />
-                    <Text style={[styles.mobileDockLbl, active && { color: accent }]}>
-                      {item.shortLabel}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </SafeAreaView>
-        )}
 
         {/* Modals */}
         <AuthGateModal
@@ -624,7 +266,6 @@ export default function App() {
           onCreated={(created) => {
             setBeacons((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
             setRealm(created.realm);
-            setTab('atlas');
             setActiveBeaconId(created.id);
           }}
         />
@@ -642,24 +283,6 @@ export default function App() {
           }}
           onBeaconDeleted={(deletedId) => {
             setBeacons((prev) => prev.filter((x) => x.id !== deletedId));
-          }}
-        />
-
-        <PollPopupCard
-          poll={featuredPoll && featuredPoll.id !== dismissedPollId ? featuredPoll : null}
-          user={user}
-          onVote={async (pollId, optionId) => {
-            if (!user) {
-              setAuthVisible(true);
-              return;
-            }
-            const res = await api.votePoll(pollId, optionId);
-            setFeaturedPoll(res.poll);
-          }}
-          onDismiss={() => setDismissedPollId(featuredPoll?.id || null)}
-          onOpenAllPolls={() => {
-            setCommunitySubTab('polls');
-            setTab('community');
           }}
         />
 

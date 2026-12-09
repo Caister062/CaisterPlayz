@@ -25,6 +25,7 @@ import {
 } from './src/types';
 import { COLORS, formatCompactNumber, realmAccent } from './src/theme/tokens';
 import { isAdminCallsign } from './src/utils/moderation';
+import { HomeScreen } from './src/screens/HomeScreen';
 import { AtlasScreen } from './src/screens/AtlasScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
 import { CommandProfileScreen } from './src/screens/CommandProfileScreen';
@@ -36,7 +37,7 @@ import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 import { BootSplashScreen } from './src/components/BootSplashScreen';
 import { PollPopupCard } from './src/components/PollPopupCard';
 
-type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
+type Tab = 'home' | 'atlas' | 'deck' | 'community' | 'radar' | 'command';
 
 const NAV_ITEMS: {
   key: Tab;
@@ -45,7 +46,7 @@ const NAV_ITEMS: {
   icon: keyof typeof Ionicons.glyphMap;
   iconActive: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'atlas', label: 'World Map', shortLabel: 'MAP', icon: 'compass-outline', iconActive: 'compass' },
+  { key: 'home', label: 'Home', shortLabel: 'HOME', icon: 'home-outline', iconActive: 'home' },
   { key: 'deck', label: 'Play Deck', shortLabel: 'DECK', icon: 'albums-outline', iconActive: 'albums' },
   { key: 'community', label: 'Chat & Polls', shortLabel: 'CHAT', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
   { key: 'radar', label: 'Shop & Games', shortLabel: 'SHOP', icon: 'flame-outline', iconActive: 'flame' },
@@ -56,7 +57,7 @@ export default function App() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 960;
 
-  const [tab, setTab] = useState<Tab>('atlas');
+  const [tab, setTab] = useState<Tab>('home');
   const [communitySubTab, setCommunitySubTab] = useState<'chat' | 'polls' | 'admin'>('chat');
   const [realm, setRealm] = useState<Realm>('fortnite');
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -228,7 +229,7 @@ export default function App() {
 
         {/* TOP NAVIGATION BAR */}
         <View style={styles.topBar}>
-          <Pressable onPress={() => setTab('atlas')} style={styles.brandRow}>
+          <Pressable onPress={() => setTab('home')} style={styles.brandRow}>
             <View style={[styles.emblemBox, { backgroundColor: accent }]}>
               <Text style={[styles.emblemText, { color: realm === 'fortnite' ? '#05070A' : '#FFF' }]}>
                 CP
@@ -427,6 +428,15 @@ export default function App() {
                 },
               ]}
             >
+              {tab === 'home' && (
+                <HomeScreen
+                  map={fortniteMap}
+                  loading={mapLoading}
+                  error={mapError}
+                  retry={loadFortniteMap}
+                  openMap={() => { setRealm('fortnite'); setTab('atlas'); }}
+                />
+              )}
               {tab === 'atlas' && (
               <AtlasScreen
                 realm={realm}

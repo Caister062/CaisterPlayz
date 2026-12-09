@@ -46,6 +46,7 @@ export function AtlasScreen({
   onChangeRealm,
   beacons,
   fortniteMap,
+  health,
   mapLoading,
   mapError,
   onRetryMap,
@@ -178,7 +179,75 @@ export function AtlasScreen({
           <Ionicons name="arrow-up" size={26} color={COLORS.fortnite} />
           <Text style={styles.currentMapTitle}>Current Map</Text>
         </View>
-        <Text style={styles.mapHint}>Tap the map to add a post</Text>
+        <Text style={styles.mapHint}>Tap the map to lock a landing spot</Text>
+      </View>
+
+      {/* SCROLL DOWN #1: Current Online Players (# pill) */}
+      <View style={styles.scrollHintRow}>
+        <Text style={styles.scrollHintText}>Scroll</Text>
+        <Ionicons name="arrow-down" size={20} color={COLORS.textMuted} />
+      </View>
+
+      <View style={styles.onlineBubble}>
+        <Text style={styles.onlineTitle}>Current{'\n'}Online{'\n'}Players</Text>
+        <View style={styles.countRow}>
+          <Text style={styles.hashSymbol}>#</Text>
+          <View style={styles.countPill}>
+            <Text style={styles.countPillText}>
+              {formatCompactNumber(Math.max(health?.stats.users ?? 0, health?.connectedLiveClients ?? 1))}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* SCROLL DOWN #2: Find Team (Online users locked onto a landing spot) */}
+      <View style={styles.findTeamSection}>
+        <Text style={styles.findTeamTitle}>Find Team</Text>
+        <View style={styles.findTeamDivider} />
+
+        {beacons.length === 0 ? (
+          <View style={styles.findTeamEmpty}>
+            <Text style={styles.findTeamEmptyText}>
+              Any online website users will appear here when in a lock on landing spot.
+            </Text>
+            <Pressable
+              onPress={() =>
+                onOpenComposer({
+                  realm: 'fortnite',
+                  mapX: 0.5,
+                  mapY: 0.5,
+                  sectorLabel: 'Landing Spot',
+                })
+              }
+              style={styles.lockSpotBtn}
+            >
+              <Text style={styles.lockSpotBtnText}>LOCK A LANDING SPOT</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.teamList}>
+            {beacons.map((b) => (
+              <Pressable
+                key={b.id}
+                onPress={() => onOpenBeacon(b.id)}
+                style={styles.teamRow}
+              >
+                <View style={styles.onlineDotSmall} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.teamUser}>
+                    {b.author?.displayName || 'Player'} @{b.author?.callsign}
+                  </Text>
+                  <Text style={styles.teamSpot}>
+                    Landing spot: {b.sectorLabel || b.title} · {b.squadMembers.length}/{b.squadMax}
+                  </Text>
+                </View>
+                <View style={styles.joinTeamPill}>
+                  <Text style={styles.joinTeamText}>JOIN</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -329,5 +398,134 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 13,
     fontWeight: '600',
+  },
+  scrollHintRow: {
+    alignItems: 'center',
+    gap: 2,
+    marginTop: 6,
+  },
+  scrollHintText: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  onlineBubble: {
+    width: '100%',
+    maxWidth: 360,
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.surface,
+    borderWidth: 3,
+    borderColor: '#3B82F6',
+    borderRadius: 42,
+    paddingVertical: 24,
+    paddingHorizontal: 26,
+    gap: 16,
+  },
+  onlineTitle: {
+    color: '#FFFFFF',
+    fontSize: 28,
+    fontWeight: '900',
+    lineHeight: 33,
+  },
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  hashSymbol: {
+    color: '#FFFFFF',
+    fontSize: 34,
+    fontWeight: '900',
+  },
+  countPill: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+  },
+  countPillText: {
+    color: COLORS.fortnite,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  findTeamSection: {
+    width: '100%',
+    gap: 12,
+    marginTop: 10,
+  },
+  findTeamTitle: {
+    color: '#FFFFFF',
+    fontSize: 34,
+    fontWeight: '900',
+  },
+  findTeamDivider: {
+    width: '100%',
+    height: 2,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+  },
+  findTeamEmpty: {
+    paddingVertical: 20,
+    gap: 14,
+  },
+  findTeamEmptyText: {
+    color: '#E2E8F0',
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 26,
+  },
+  lockSpotBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.fortnite,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+  lockSpotBtnText: {
+    color: '#05070A',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+  },
+  teamList: {
+    gap: 10,
+  },
+  teamRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderBright,
+  },
+  onlineDotSmall: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#22C55E',
+  },
+  teamUser: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  teamSpot: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  joinTeamPill: {
+    backgroundColor: COLORS.fortnite,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  joinTeamText: {
+    color: '#05070A',
+    fontSize: 11,
+    fontWeight: '900',
   },
 });

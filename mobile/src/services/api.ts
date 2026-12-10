@@ -752,6 +752,25 @@ export const api = {
     return { pending, myRequest };
   },
 
+  getIncomingJoinRequests: async () => {
+    const db = await loadDb();
+    if (!currentUserId) return { requests: [] as Array<JoinRequest & { beaconTitle: string; sectorLabel: string }> };
+    const myBeacons = new Map(
+      db.beacons.filter((b) => b.author?.id === currentUserId).map((b) => [b.id, b])
+    );
+    const requests = (db.joinRequests || [])
+      .filter((r) => r.status === 'pending' && myBeacons.has(r.beaconId))
+      .map((r) => {
+        const b = myBeacons.get(r.beaconId)!;
+        return {
+          ...r,
+          beaconTitle: b.title,
+          sectorLabel: b.sectorLabel || b.title,
+        };
+      });
+    return { requests };
+  },
+
   requestJoinSquad: async (beaconId: string) => {
     const db = await loadDb();
     const user = db.users.find((u) => u.id === currentUserId);

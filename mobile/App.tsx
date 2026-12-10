@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Image,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import {
   CommunityPoll,
   GlobalAnnouncement,
   hydrateStoredConfig,
+  JoinRequest,
   UserNotification,
 } from './src/services/api';
 import {
@@ -83,6 +85,11 @@ export default function App() {
   const [composerPreload, setComposerPreload] = useState<DraftPreload | null>(null);
   const [composerVisible, setComposerVisible] = useState(false);
   const [activeBeaconId, setActiveBeaconId] = useState<string | null>(null);
+  const [incomingRequests, setIncomingRequests] = useState<
+    Array<JoinRequest & { beaconTitle: string; sectorLabel: string }>
+  >([]);
+  const [dismissedReqIds, setDismissedReqIds] = useState<string[]>([]);
+  const [respondingReq, setRespondingReq] = useState(false);
 
   const pendingPreloadRef = useRef<DraftPreload | null>(null);
 
@@ -137,21 +144,48 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [h, b, comm, notifRes] = await Promise.all([
+      const [h, b, comm, notifRes, reqRes] = await Promise.all([
         api.health(),
         api.listBeacons(),
         api.getCommunity(),
         api.getMyNotifications(),
+        api.getIncomingJoinRequests(),
       ]);
       setHealth(h);
       setBeacons(b.beacons);
       setAnnouncement(comm.announcement);
       setFeaturedPoll(comm.polls?.[0] || null);
       setNotifications(notifRes.notifications);
+      setIncomingRequests(reqRes.requests);
     } catch {
       setHealth(null);
     }
   }, []);
+
+  // Poll every 10s for new landing spots & incoming squad join requests
+  useEffect(() => {
+    const id = setInterval(() => {
+      loadAll();
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [loadAll]);
+
+  const activeIncomingReq = incomingRequests.find(
+    (r) => !dismissedReqIds.includes(r.id)
+  );
+
+  const handlePopupRespond = async (requestId: string, decision: 'accept' | 'decline') => {
+    setRespondingReq(true);
+    try {
+      const res = await api.respondJoinRequest(requestId, decision);
+      setIncomingRequests((prev) => prev.filter((r) => r.id !== requestId));
+      setBeacons((prev) => prev.map((x) => (x.id === res.beacon.id ? res.beacon : x)));
+    } catch {
+      setDismissedReqIds((prev) => [...prev, requestId]);
+    } finally {
+      setRespondingReq(false);
+    }
+  };
 
   const loadFortniteMap = useCallback(async () => {
     setMapLoading(true);
@@ -405,6 +439,67 @@ export default function App() {
           }}
         />
 
+        {/* Incoming Squad Join Request Popup */}
+        <Modal
+          visible={Boolean(activeIncomingReq)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => {
+            if (activeIncomingReq) {
+              setDismissedReqIds((prev) => [...prev, activeIncomingReq.id]);
+            }
+          }}
+        >
+          <View style={styles.joinPopupBackdrop}>
+            <View style={styles.joinPopupCard}>
+              <View style={styles.joinPopupBadge}>
+                <Ionicons name="person-add" size={14} color="#05070A" />
+                <Text style={styles.joinPopupBadgeText}>NEW JOIN REQUEST</Text>
+              </View>
+              <Text style={styles.joinPopupTitle}>
+                {activeIncomingReq?.displayName} (@{activeIncomingReq?.callsign})
+              </Text>
+              <Text style={styles.joinPopupSub}>
+                wants to join your landing spot:{' '}
+                <Text style={{ color: '#FF7A00', fontWeight: '900' }}>
+                  {activeIncomingReq?.sectorLabel}
+                </Text>
+              </Text>
+              <View style={styles.joinPopupActions}>
+                <Pressable
+                  disabled={respondingReq}
+                  onPress={() =>
+                    activeIncomingReq && handlePopupRespond(activeIncomingReq.id, 'accept')
+                  }
+                  style={styles.joinPopupAccept}
+                >
+                  <Ionicons name="checkmark-circle" size={16} color="#05070A" />
+                  <Text style={styles.joinPopupAcceptText}>ACCEPT</Text>
+                </Pressable>
+                <Pressable
+                  disabled={respondingReq}
+                  onPress={() =>
+                    activeIncomingReq && handlePopupRespond(activeIncomingReq.id, 'decline')
+                  }
+                  style={styles.joinPopupDecline}
+                >
+                  <Ionicons name="close-circle" size={16} color="#FFFFFF" />
+                  <Text style={styles.joinPopupDeclineText}>DECLINE</Text>
+                </Pressable>
+              </View>
+              <Pressable
+                onPress={() =>
+                  activeIncomingReq &&
+                  setDismissedReqIds((prev) => [...prev, activeIncomingReq.id])
+                }
+                style={styles.joinPopupLater}
+              >
+                <Text style={styles.joinPopupLaterText}>DECIDE LATER</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+
         <BootSplashScreen ready={!mapLoading} />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -415,6 +510,94 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: COLORS.bgDeep,
+  },
+  joinPopupBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 4, 8, 0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  joinPopupCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#0A1016',
+    borderWidth: 2,
+    borderColor: '#38BDF8',
+    padding: 20,
+    gap: 12,
+    alignItems: 'center',
+  },
+  joinPopupBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FF7A00',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  joinPopupBadgeText: {
+    color: '#05070A',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  joinPopupTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  joinPopupSub: {
+    color: '#94A3B8',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  joinPopupActions: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    marginTop: 4,
+  },
+  joinPopupAccept: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    backgroundColor: '#22C55E',
+  },
+  joinPopupAcceptText: {
+    color: '#05070A',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  joinPopupDecline: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    backgroundColor: '#EF4444',
+  },
+  joinPopupDeclineText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  joinPopupLater: {
+    paddingVertical: 6,
+  },
+  joinPopupLaterText: {
+    color: '#38BDF8',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
   },
   notifBar: {
     flexDirection: 'row',

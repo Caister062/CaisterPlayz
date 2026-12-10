@@ -269,9 +269,9 @@ export default function App() {
           </View>
         )}
 
-        {/* TOP NAVIGATION BAR (World Map Only) */}
+        {/* TOP NAVIGATION BAR (World Map & Profile) */}
         <View style={styles.topBar}>
-          <View style={styles.brandRow}>
+          <Pressable onPress={() => setTab('atlas')} style={styles.brandRow}>
             <View style={[styles.emblemBox, { backgroundColor: accent }]}>
               <Text style={[styles.emblemText, { color: '#05070A' }]}>CP</Text>
             </View>
@@ -282,28 +282,67 @@ export default function App() {
                 <Text style={styles.brandSub}>World Map</Text>
               </View>
             </View>
+          </Pressable>
+
+          <View style={styles.rightControls}>
+            <Pressable
+              onPress={() => setTab('atlas')}
+              style={[
+                styles.topNavItem,
+                { borderWidth: 1.5, borderColor: '#38BDF8' },
+                tab === 'atlas' && { backgroundColor: '#FF7A00' },
+              ]}
+            >
+              <Text style={[styles.topNavText, tab === 'atlas' && { color: '#05070A' }]}>
+                WORLD MAP
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setTab('command')}
+              style={[
+                styles.topNavItem,
+                { borderWidth: 1.5, borderColor: '#38BDF8' },
+                tab === 'command' && { backgroundColor: '#FF7A00' },
+              ]}
+            >
+              <Text style={[styles.topNavText, tab === 'command' && { color: '#05070A' }]}>
+                PROFILE
+              </Text>
+            </Pressable>
           </View>
         </View>
 
-        {/* BODY: PURE WORLD MAP STAGE */}
+        {/* BODY: WORLD MAP & PROFILE */}
         <View style={styles.bodyRow}>
           <View style={styles.main}>
-            <AtlasScreen
-              realm={realm}
-              onChangeRealm={setRealm}
-              beacons={beacons}
-              fortniteMap={fortniteMap}
-              fortniteNews={fortniteNews}
-              fortniteShop={fortniteShop}
-              health={health}
-              mapLoading={mapLoading}
-              mapError={mapError}
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              onRetryMap={loadFortniteMap}
-              onOpenComposer={handleRequestDeploy}
-              onOpenBeacon={setActiveBeaconId}
-            />
+            {tab === 'command' ? (
+              <CommandProfileScreen
+                user={user}
+                health={health}
+                onRequireAuth={() => setAuthVisible(true)}
+                onUserUpdated={setUser}
+                onOpenBeacon={setActiveBeaconId}
+                onServerUrlChanged={bootstrap}
+              />
+            ) : (
+              <AtlasScreen
+                realm={realm}
+                onChangeRealm={setRealm}
+                beacons={beacons}
+                fortniteMap={fortniteMap}
+                fortniteNews={fortniteNews}
+                fortniteShop={fortniteShop}
+                health={health}
+                mapLoading={mapLoading}
+                mapError={mapError}
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
+                onRetryMap={loadFortniteMap}
+                onOpenComposer={handleRequestDeploy}
+                onOpenBeacon={setActiveBeaconId}
+              />
+            )}
           </View>
         </View>
 

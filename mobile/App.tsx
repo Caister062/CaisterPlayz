@@ -34,6 +34,7 @@ import {
 import { COLORS, formatCompactNumber, realmAccent } from './src/theme/tokens';
 import { isAdminCallsign } from './src/utils/moderation';
 import { AtlasScreen } from './src/screens/AtlasScreen';
+import { LiveStreamScreen } from './src/screens/LiveStreamScreen';
 import { RadarScreen } from './src/screens/RadarScreen';
 import { CommandProfileScreen } from './src/screens/CommandProfileScreen';
 import { SpotlightDeckScreen } from './src/screens/SpotlightDeckScreen';
@@ -44,7 +45,7 @@ import { BeaconDossierModal } from './src/components/BeaconDossierModal';
 import { BootSplashScreen } from './src/components/BootSplashScreen';
 import { PollPopupCard } from './src/components/PollPopupCard';
 
-type Tab = 'atlas' | 'deck' | 'community' | 'radar' | 'command';
+type Tab = 'atlas' | 'live' | 'deck' | 'community' | 'radar' | 'command';
 
 const NAV_ITEMS: {
   key: Tab;
@@ -334,6 +335,19 @@ export default function App() {
             </Pressable>
 
             <Pressable
+              onPress={() => setTab('live')}
+              style={[
+                styles.topNavItem,
+                { borderWidth: 1.5, borderColor: '#38BDF8' },
+                tab === 'live' && { backgroundColor: '#FF7A00' },
+              ]}
+            >
+              <Text style={[styles.topNavText, tab === 'live' && { color: '#05070A' }]}>
+                LIVE
+              </Text>
+            </Pressable>
+
+            <Pressable
               onPress={() => setTab('command')}
               style={[
                 styles.topNavItem,
@@ -351,7 +365,12 @@ export default function App() {
         {/* BODY: WORLD MAP & PROFILE */}
         <View style={styles.bodyRow}>
           <View style={styles.main}>
-            {tab === 'command' ? (
+            {tab === 'live' ? (
+              <LiveStreamScreen
+                currentUser={user}
+                onRequireAuth={() => setAuthVisible(true)}
+              />
+            ) : tab === 'command' ? (
               <CommandProfileScreen
                 user={user}
                 health={health}

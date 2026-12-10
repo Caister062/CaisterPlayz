@@ -52,6 +52,7 @@ export function BeaconDossierModal({
   const [pendingRequests, setPendingRequests] = useState<JoinRequest[]>([]);
   const [myRequest, setMyRequest] = useState<JoinRequest | null>(null);
   const [reportMenuOpen, setReportMenuOpen] = useState(false);
+  const [selectedReportReason, setSelectedReportReason] = useState<string | null>(null);
 
   const REPORT_REASONS = [
     'Toxic behavior',
@@ -171,16 +172,18 @@ export function BeaconDossierModal({
   const handleReport = () => {
     if (!currentUser) return onRequireAuth();
     if (!beacon) return;
+    setSelectedReportReason(null);
     setReportMenuOpen((prev) => !prev);
   };
 
-  const handleSubmitReport = async (reason: string) => {
+  const handleSubmitReport = async () => {
     if (!currentUser) return onRequireAuth();
-    if (!beacon) return;
+    if (!beacon || !selectedReportReason) return;
     try {
-      await api.report('beacon', beacon.id, reason);
+      await api.report('beacon', beacon.id, selectedReportReason);
       setReportMenuOpen(false);
-      setStatusMsg(`Report submitted (${reason}). Thank you for keeping CaisterPlayz safe.`);
+      setStatusMsg(`Report submitted (${selectedReportReason}). Thank you for keeping CaisterPlayz safe.`);
+      setSelectedReportReason(null);
     } catch (err: unknown) {
       setStatusMsg((err as Error).message);
     }
@@ -565,19 +568,51 @@ export function BeaconDossierModal({
                     </Pressable>
                   </View>
                   <View style={{ gap: 8 }}>
-                    {REPORT_REASONS.map((reason) => (
-                      <Pressable
-                        key={reason}
-                        onPress={() => handleSubmitReport(reason)}
-                        style={({ pressed }) => [
-                          styles.reportOptionBtn,
-                          pressed && { opacity: 0.75 },
-                        ]}
-                      >
-                        <Ionicons name="flag" size={14} color={COLORS.danger} />
-                        <Text style={styles.reportOptionText}>{reason}</Text>
-                      </Pressable>
-                    ))}
+                    {REPORT_REASONS.map((reason) => {
+                      const active = selectedReportReason === reason;
+                      return (
+                        <Pressable
+                          key={reason}
+                          onPress={() => setSelectedReportReason(reason)}
+                          style={({ pressed }) => [
+                            styles.reportOptionBtn,
+                            active && {
+                              borderColor: '#EF4444',
+                              backgroundColor: 'rgba(239, 68, 68, 0.16)',
+                            },
+                            pressed && { opacity: 0.75 },
+                          ]}
+                        >
+                          <Ionicons
+                            name={active ? 'radio-button-on' : 'radio-button-off'}
+                            size={16}
+                            color={active ? '#EF4444' : COLORS.textMuted}
+                          />
+                          <Text style={styles.reportOptionText}>{reason}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                    <Pressable
+                      onPress={() => {
+                        setReportMenuOpen(false);
+                        setSelectedReportReason(null);
+                      }}
+                      style={[styles.safetyBtn, { flex: 1, justifyContent: 'center' }]}
+                    >
+                      <Text style={styles.safetyText}>CANCEL</Text>
+                    </Pressable>
+                    <Pressable
+                      disabled={!selectedReportReason}
+                      onPress={handleSubmitReport}
+                      style={[
+                        styles.reportSubmitBtn,
+                        !selectedReportReason && { opacity: 0.4 },
+                      ]}
+                    >
+                      <Text style={styles.reportSubmitText}>SUBMIT REPORT</Text>
+                    </Pressable>
                   </View>
                 </View>
               )}
@@ -1059,5 +1094,19 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
+  },
+  reportSubmitBtn: {
+    flex: 1.4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#EF4444',
+  },
+  reportSubmitText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
 });

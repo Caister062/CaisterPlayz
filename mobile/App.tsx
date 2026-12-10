@@ -202,14 +202,19 @@ export default function App() {
       setAuthVisible(true);
       return;
     }
-    // Instant 1-click landing spot lock — no giant form modal!
+    // Save required Fortnite display name & instant 1-click landing spot lock
     try {
+      if (preload.epicName && preload.epicName.trim() && preload.epicName.trim() !== user.epicName) {
+        const up = await api.updateProfile({ epicName: preload.epicName.trim() });
+        setUser(up.user);
+      }
       const poiName = preload.sectorLabel || 'Landing Spot';
+      const epicTag = preload.epicName?.trim() || user.epicName || user.displayName;
       const res = await api.createBeacon({
         realm: 'fortnite',
         signalType: 'squad_call',
         title: `Dropping ${poiName}`,
-        brief: `Locked landing spot at ${poiName}`,
+        brief: `Fortnite Display Name: ${epicTag} · Locked landing spot at ${poiName}`,
         mapX: preload.mapX ?? 0.5,
         mapY: preload.mapY ?? 0.5,
         sectorId: preload.sectorId || 'custom_drop',

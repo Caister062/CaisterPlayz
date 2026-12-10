@@ -219,4 +219,5 @@ export interface DraftPreload {
   };
   robloxGame?: RobloxGameResult;
   mediaUrl?: string;
+  epicName?: string;
 }

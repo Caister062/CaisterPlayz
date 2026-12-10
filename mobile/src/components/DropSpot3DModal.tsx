@@ -10,15 +10,18 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DraftPreload, FortniteMapData, FortnitePoi } from '../types';
 import { COLORS } from '../theme/tokens';
+import { containsProfanity } from '../utils/moderation';
 
 interface Props {
   visible: boolean;
   mapData: FortniteMapData | null;
+  defaultEpicName?: string;
   onClose: () => void;
   onConfirmDrop: (preload: DraftPreload) => void;
 }
@@ -37,8 +40,16 @@ function findNearestPoi(pois: FortnitePoi[], mapX: number, mapY: number): Fortni
   return best;
 }
 
-export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Props) {
+export function DropSpot3DModal({
+  visible,
+  mapData,
+  defaultEpicName = '',
+  onClose,
+  onConfirmDrop,
+}: Props) {
   const [mapSize, setMapSize] = useState(320);
+  const [epicInput, setEpicInput] = useState(defaultEpicName);
+  const [epicError, setEpicError] = useState<string | null>(null);
   const [picked, setPicked] = useState<{
     mapX: number;
     mapY: number;
@@ -200,6 +211,16 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
 
   const handleUseSpot = () => {
     if (!picked) return;
+    const cleanedEpic = epicInput.trim();
+    if (cleanedEpic.length < 3 || cleanedEpic.length > 32) {
+      setEpicError('Enter your actual Fortnite display name (3-32 characters) to post.');
+      return;
+    }
+    if (containsProfanity(cleanedEpic)) {
+      setEpicError('Swearing is not allowed in your Fortnite display name.');
+      return;
+    }
+    setEpicError(null);
     onConfirmDrop({
       realm: 'fortnite',
       signalType: 'squad_call',
@@ -208,6 +229,7 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
       sectorId: picked.poiId,
       sectorLabel: picked.poiName,
       mediaUrl: capturedPhoto || undefined,
+      epicName: cleanedEpic,
     });
     onClose();
   };
@@ -372,6 +394,21 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
                       style={styles.previewImg}
                       resizeMode="cover"
                     />
+                    <Text style={styles.epicLabel}>YOUR FORTNITE DISPLAY NAME (REQUIRED)</Text>
+                    <TextInput
+                      style={styles.epicInput}
+                      value={epicInput}
+                      onChangeText={(t) => {
+                        setEpicInput(t);
+                        setEpicError(null);
+                      }}
+                      placeholder="Type your exact Fortnite display name..."
+                      placeholderTextColor={COLORS.textDim}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={32}
+                    />
+                    {epicError && <Text style={styles.epicErrText}>{epicError}</Text>}
                     <Pressable onPress={handleUseSpot} style={styles.confirmBtn}>
                       <Ionicons name="checkmark-circle" size={18} color="#05070A" />
                       <Text style={styles.confirmBtnText}>
@@ -606,5 +643,26 @@ const styles = StyleSheet.create({
     color: '#05070A',
     fontSize: 12,
     fontWeight: '900',
+  },
+  epicLabel: {
+    color: '#38BDF8',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+  },
+  epicInput: {
+    backgroundColor: '#05070A',
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  epicErrText: {
+    color: COLORS.danger,
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

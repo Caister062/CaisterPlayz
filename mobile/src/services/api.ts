@@ -239,6 +239,82 @@ async function fetchRobloxMedia(universeIds: number[]) {
   return { icons, banners };
 }
 
+const GLOBAL_SYNC_TOPIC = 'caisterplayz_global_beacons_v1';
+let lastGlobalSyncAt = 0;
+
+function stripHeavyMedia(beacon: Beacon): Beacon {
+  return {
+    ...beacon,
+    mediaUrl:
+      beacon.mediaUrl && beacon.mediaUrl.startsWith('data:') ? '' : beacon.mediaUrl || '',
+  };
+}
+
+function publishGlobalEvent(event: Record<string, unknown>): void {
+  fetch(`https://ntfy.sh/${GLOBAL_SYNC_TOPIC}`, {
+    method: 'POST',
+    body: JSON.stringify(event),
+  }).catch(() => {});
+}
+
+async function syncGlobalBeacons(db: LocalDb): Promise<void> {
+  const now = Date.now();
+  if (now - lastGlobalSyncAt < 3000) return;
+  lastGlobalSyncAt = now;
+  try {
+    const res = await fetch(
+      `https://ntfy.sh/${GLOBAL_SYNC_TOPIC}/json?poll=1&since=all`
+    );
+    if (!res.ok) return;
+    const text = await res.text();
+    if (!text.trim()) return;
+    const lines = text.trim().split('\n');
+    let changed = false;
+    for (const line of lines) {
+      try {
+        const envelope = JSON.parse(line);
+        if (envelope.event !== 'message' || !envelope.message) continue;
+        const payload = JSON.parse(envelope.message);
+        if (payload.type === 'upsert_beacon' && payload.beacon?.id) {
+          const remote: Beacon = payload.beacon;
+          const idx = db.beacons.findIndex((b) => b.id === remote.id);
+          if (idx >= 0) {
+            const localMedia = db.beacons[idx].mediaUrl;
+            db.beacons[idx] = {
+              ...remote,
+              mediaUrl: remote.mediaUrl || localMedia || '',
+            };
+          } else {
+            db.beacons.unshift(remote);
+          }
+          changed = true;
+        } else if (payload.type === 'delete_beacon' && payload.id) {
+          const before = db.beacons.length;
+          db.beacons = db.beacons.filter((b) => b.id !== payload.id);
+          if (db.beacons.length !== before) changed = true;
+        } else if (payload.type === 'join_request' && payload.request?.id) {
+          const req: JoinRequest = payload.request;
+          const list = (db.joinRequests || []).filter(
+            (r) => !(r.beaconId === req.beaconId && r.userId === req.userId)
+          );
+          db.joinRequests = [...list, req];
+          changed = true;
+        }
+      } catch {
+        // ignore malformed line
+      }
+    }
+    if (changed) {
+      db.beacons.sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      await saveDb(db);
+    }
+  } catch {
+    // offline fallback to local DB
+  }
+}
+
 export const api = {
   health: async (): Promise<ServerHealth> => {
     const db = await loadDb();
@@ -496,6 +572,7 @@ export const api = {
 
   listBeacons: async (realm?: Realm, signalType?: SignalType | 'all') => {
     const db = await loadDb();
+    await syncGlobalBeacons(db);
     const blocked = new Set(currentUserId ? db.blocks[currentUserId] || [] : []);
     const list = db.beacons
       .filter((b) => !blocked.has(b.author?.id || ''))
@@ -613,6 +690,7 @@ export const api = {
 
     db.beacons.unshift(beacon);
     await saveDb(db);
+    publishGlobalEvent({ type: 'upsert_beacon', beacon: stripHeavyMedia(beacon) });
     return { beacon: hydrateBeacon(beacon, db, user.id) };
   },
 
@@ -620,6 +698,7 @@ export const api = {
     const db = await loadDb();
     db.beacons = db.beacons.filter((b) => b.id !== id);
     await saveDb(db);
+    publishGlobalEvent({ type: 'delete_beacon', id });
     return { ok: true };
   },
 
@@ -700,6 +779,7 @@ export const api = {
     };
     db.joinRequests = [...list, req];
     await saveDb(db);
+    publishGlobalEvent({ type: 'join_request', request: req });
     return { request: req };
   },
 

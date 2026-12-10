@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -55,8 +56,42 @@ export function AtlasScreen({
   onOpenBeacon,
 }: Props) {
   const { width } = useWindowDimensions();
-  const [trackerOnline, setTrackerOnline] = useState(true);
+  const [isCaisterLive, setIsCaisterLive] = useState(false);
   const [show3DModal, setShow3DModal] = useState(false);
+
+  // Automatically check if CaisterPlayz is truly live on YouTube (read-only, non-clickable)
+  useEffect(() => {
+    let active = true;
+    const checkLiveStatus = async () => {
+      try {
+        const liveUrl = `${CHANNEL_URL}/live`;
+        let html = '';
+        if (Platform.OS === 'web') {
+          const res = await fetch(
+            `https://api.allorigins.win/get?url=${encodeURIComponent(liveUrl)}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            html = typeof data?.contents === 'string' ? data.contents : '';
+          }
+        } else {
+          const res = await fetch(liveUrl);
+          if (res.ok) html = await res.text();
+        }
+        const trulyLive =
+          html.includes('"isLive":true') || html.includes('"isLiveNow":true');
+        if (active) setIsCaisterLive(trulyLive);
+      } catch {
+        if (active) setIsCaisterLive(false);
+      }
+    };
+    checkLiveStatus();
+    const timer = setInterval(checkLiveStatus, 60_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   const fnBeacons = useMemo(
     () => beacons.filter((b) => b.realm === 'fortnite'),
@@ -78,32 +113,29 @@ export function AtlasScreen({
     >
       {/* TOP ROW: Left = Live Tracker (gold outline + green & red dots) | Right = Link to Channel */}
       <View style={styles.topRow}>
-        {/* LIVE TRACKER */}
-        <Pressable
-          onPress={() => setTrackerOnline((v) => !v)}
-          style={styles.trackerBubble}
-        >
+        {/* LIVE TRACKER (Read-only — reflects real YouTube live status for CaisterPlayz) */}
+        <View pointerEvents="none" style={styles.trackerBubble}>
           <Text style={styles.trackerTitle}>Live{'\n'}Tracker</Text>
           <View style={styles.dotsRow}>
             <View
               style={[
                 styles.statusDot,
                 styles.greenDot,
-                !trackerOnline && styles.dotDim,
+                !isCaisterLive && styles.dotDim,
               ]}
             />
             <View
               style={[
                 styles.statusDot,
                 styles.redDot,
-                trackerOnline && styles.dotDim,
+                isCaisterLive && styles.dotDim,
               ]}
             />
           </View>
           <Text style={styles.trackerStatus}>
-            {trackerOnline ? 'Online' : 'Offline'} · {formatCompactNumber(beacons.length)} posts
+            {isCaisterLive ? 'LIVE NOW' : 'Offline'} · {formatCompactNumber(beacons.length)} posts
           </Text>
-        </Pressable>
+        </View>
 
         {/* LINK TO CHANNEL */}
         <View style={styles.channelCol}>

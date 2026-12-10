@@ -58,6 +58,8 @@ export function BeaconDossierModal({
     'Inappropriate name or profile image',
     'Slurring',
     'Cursing',
+    'Exploiting',
+    'Bug abuse',
   ] as const;
 
   useEffect(() => {

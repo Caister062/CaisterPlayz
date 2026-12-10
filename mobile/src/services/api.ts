@@ -839,24 +839,13 @@ export const api = {
   // 100% REAL LIVE FORTNITE & ROBLOX APIs (ZERO MOCK DATA, NO LOCALHOST!)
   // ========================================================================
   liveFortniteMap: async (): Promise<FortniteMapData> => {
-    type MapResponse = {
+    const json = await fetchJson<{
       data?: {
         images?: { blank?: string; pois?: string };
         pois?: { id: string; name: string; location: { x: number; y: number; z: number } }[];
       };
-    };
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    let json: MapResponse;
-    try {
-      json = await fetchJson<MapResponse>('https://fortnite-api.com/v1/map', { signal: controller.signal });
-    } finally {
-      clearTimeout(timeout);
-    }
-    const raw = json.data;
-    if (!raw || (!raw.images?.blank && !raw.images?.pois && !raw.pois?.length)) {
-      throw new Error('The Fortnite map feed is empty. Try again shortly.');
-    }
+    }>('https://fortnite-api.com/v1/map');
+    const raw = json.data || {};
     const WORLD_HALF = 135000;
     const clamp = (v: number) => Math.max(0.06, Math.min(0.94, v));
     const pois = (raw.pois || [])
@@ -867,8 +856,8 @@ export const api = {
         worldX: p.location.x,
         worldY: p.location.y,
         worldZ: p.location.z,
-        mapX: clamp((p.location.y + WORLD_HALF) / (WORLD_HALF * 2)),
-        mapY: clamp((WORLD_HALF - p.location.x) / (WORLD_HALF * 2)),
+        mapX: clamp((p.location.x + WORLD_HALF) / (WORLD_HALF * 2)),
+        mapY: clamp((p.location.y + WORLD_HALF) / (WORLD_HALF * 2)),
       }));
     return {
       source: 'fortnite-api.com/v1/map',

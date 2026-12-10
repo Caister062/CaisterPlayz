@@ -137,21 +137,43 @@ export function DropSpot3DModal({
     setYaw(0);
   };
 
-  const handleNudge = (dx: number, dy: number) => {
-    setPicked((prev) => {
-      if (!prev) return prev;
-      const nextX = Math.max(0.03, Math.min(0.97, prev.mapX + dx));
-      const nextY = Math.max(0.03, Math.min(0.97, prev.mapY + dy));
-      const nearest = findNearestPoi(mapData?.pois || [], nextX, nextY);
-      return {
-        mapX: nextX,
-        mapY: nextY,
-        poiId: nearest?.id || prev.poiId,
-        poiName: nearest?.name || prev.poiName,
-      };
-    });
-    setCapturedPhoto(null);
-  };
+  const cursorPadStart = useRef({ mapX: 0.5, mapY: 0.5 });
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+
+  const cursorPadResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          if (pickedRef.current) {
+            cursorPadStart.current = {
+              mapX: pickedRef.current.mapX,
+              mapY: pickedRef.current.mapY,
+            };
+          }
+        },
+        onPanResponderMove: (_evt, g) => {
+          const base = cursorPadStart.current;
+          const nextX = Math.max(0.03, Math.min(0.97, base.mapX + g.dx * 0.00035));
+          const nextY = Math.max(0.03, Math.min(0.97, base.mapY + g.dy * 0.00035));
+          const nearest = findNearestPoi(mapData?.pois || [], nextX, nextY);
+          setPicked((prev) =>
+            prev
+              ? {
+                  mapX: nextX,
+                  mapY: nextY,
+                  poiId: nearest?.id || prev.poiId,
+                  poiName: nearest?.name || prev.poiName,
+                }
+              : prev
+          );
+          setCapturedPhoto(null);
+        },
+      }),
+    [mapData]
+  );
 
   // Capture an in-memory render-range photo without touching any user files!
   const handleTakePhoto = async () => {
@@ -351,25 +373,18 @@ export function DropSpot3DModal({
                   </View>
                 </View>
 
-                {/* Fine-Tune Inch-by-Inch Spot Mover */}
-                <View style={styles.nudgeBar}>
-                  <Text style={styles.nudgeLabel}>
-                    MOVE SPOT INCH BY INCH ({(picked.mapX * 100).toFixed(1)}, {(picked.mapY * 100).toFixed(1)})
-                  </Text>
-                  <View style={styles.nudgeRow}>
-                    <Pressable onPress={() => handleNudge(-0.004, 0)} style={styles.nudgeBtn}>
-                      <Ionicons name="arrow-back" size={16} color="#FF7A00" />
-                    </Pressable>
-                    <Pressable onPress={() => handleNudge(0, -0.004)} style={styles.nudgeBtn}>
-                      <Ionicons name="arrow-up" size={16} color="#FF7A00" />
-                    </Pressable>
-                    <Pressable onPress={() => handleNudge(0, 0.004)} style={styles.nudgeBtn}>
-                      <Ionicons name="arrow-down" size={16} color="#FF7A00" />
-                    </Pressable>
-                    <Pressable onPress={() => handleNudge(0.004, 0)} style={styles.nudgeBtn}>
-                      <Ionicons name="arrow-forward" size={16} color="#FF7A00" />
-                    </Pressable>
+                {/* Precision Cursor Trackpad — drag smoothly inch by inch */}
+                <View style={styles.cursorPad} {...cursorPadResponder.panHandlers}>
+                  <Ionicons name="locate" size={18} color="#FF7A00" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.nudgeLabel}>
+                      PRECISION CURSOR PAD · DRAG TO MOVE SPOT INCH BY INCH
+                    </Text>
+                    <Text style={styles.cursorCoords}>
+                      X: {(picked.mapX * 100).toFixed(2)} · Y: {(picked.mapY * 100).toFixed(2)}
+                    </Text>
                   </View>
+                  <Ionicons name="move" size={18} color="#38BDF8" />
                 </View>
 
                 {/* 3D Camera Controls */}
@@ -603,32 +618,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
-  nudgeBar: {
-    padding: 10,
+  cursorPad: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
     backgroundColor: COLORS.bgDeep,
     borderWidth: 1.5,
     borderColor: '#38BDF8',
-    gap: 8,
+    ...(Platform.OS === 'web' ? ({ cursor: 'crosshair', userSelect: 'none' } as any) : {}),
   },
   nudgeLabel: {
     color: '#38BDF8',
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.9,
-    textAlign: 'center',
   },
-  nudgeRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  nudgeBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: '#38BDF8',
+  cursorCoords: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 2,
   },
   ctrlBtn: {
     flex: 1,

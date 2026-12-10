@@ -41,7 +41,28 @@ interface Props {
 }
 
 const STREAMS_TOPIC = 'caisterplayz_streams_live_v1';
+const HOSTED_STREAM_KEY = 'cp_hosted_stream_v1';
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+
+function loadHostedStream(): LiveStreamRoom | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(HOSTED_STREAM_KEY);
+    return raw ? (JSON.parse(raw) as LiveStreamRoom) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveHostedStream(room: LiveStreamRoom | null): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    if (room) window.localStorage.setItem(HOSTED_STREAM_KEY, JSON.stringify(room));
+    else window.localStorage.removeItem(HOSTED_STREAM_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 function waitForIceComplete(pc: RTCPeerConnection, timeoutMs = 1500): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
@@ -83,8 +104,11 @@ function getViewerSessionId(): string {
 }
 
 export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
-  const [streams, setStreams] = useState<LiveStreamRoom[]>([]);
-  const [activeStream, setActiveStream] = useState<LiveStreamRoom | null>(null);
+  const [streams, setStreams] = useState<LiveStreamRoom[]>(() => {
+    const hosted = loadHostedStream();
+    return hosted ? [hosted] : [];
+  });
+  const [activeStream, setActiveStream] = useState<LiveStreamRoom | null>(() => loadHostedStream());
   const [showGoLive, setShowGoLive] = useState(false);
 
   // Go Live form
@@ -128,6 +152,10 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
         } catch {
           // ignore malformed line
         }
+      }
+      const hosted = loadHostedStream();
+      if (hosted && !map.has(hosted.id)) {
+        map.set(hosted.id, hosted);
       }
       const list = Array.from(map.values()).sort(
         (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
@@ -400,7 +428,8 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
       body: JSON.stringify({ type: 'start_stream', stream: room }),
     }).catch(() => {});
 
-    setStreams((prev) => [room, ...prev]);
+    saveHostedStream(room);
+    setStreams((prev) => [room, ...prev.filter((s) => s.id !== room.id)]);
     setActiveStream(room);
     setShowGoLive(false);
     setStreamTitle('');
@@ -409,6 +438,7 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
 
   const handleEndStream = () => {
     if (!activeStream) return;
+    saveHostedStream(null);
     if (localStream) {
       localStream.getTracks().forEach((t) => t.stop());
       setLocalStream(null);

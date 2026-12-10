@@ -104,9 +104,10 @@ export function BeaconDossierModal({
         setBeacon(res.beacon);
         onBeaconUpdated(res.beacon);
       } else {
+        const isRedo = Boolean(myRequest);
         const res = await api.requestJoinSquad(beacon.id);
         setMyRequest(res.request);
-        setStatusMsg('Join request sent to the host!');
+        setStatusMsg(isRedo ? 'Join request re-sent to the host!' : 'Join request sent to the host!');
       }
     } catch (err: unknown) {
       setStatusMsg((err as Error).message);
@@ -413,9 +414,9 @@ export function BeaconDossierModal({
                     {beacon.viewerInSquad
                       ? `IN SQUAD (${beacon.squadMembers.length}/${beacon.squadMax})`
                       : myRequest?.status === 'pending'
-                      ? 'REQUEST PENDING...'
+                      ? 'PENDING · TAP TO REDO REQUEST'
                       : myRequest?.status === 'declined'
-                      ? 'DECLINED — REQUEST AGAIN'
+                      ? 'DECLINED · TAP TO REDO REQUEST'
                       : `REQUEST TO JOIN (${beacon.squadMembers.length}/${beacon.squadMax})`}
                   </Text>
                 </Pressable>

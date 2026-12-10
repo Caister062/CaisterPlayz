@@ -176,12 +176,13 @@ export default function App() {
 
   const handlePopupRespond = async (requestId: string, decision: 'accept' | 'decline') => {
     setRespondingReq(true);
+    setDismissedReqIds((prev) => (prev.includes(requestId) ? prev : [...prev, requestId]));
     try {
       const res = await api.respondJoinRequest(requestId, decision);
       setIncomingRequests((prev) => prev.filter((r) => r.id !== requestId));
       setBeacons((prev) => prev.map((x) => (x.id === res.beacon.id ? res.beacon : x)));
     } catch {
-      setDismissedReqIds((prev) => [...prev, requestId]);
+      // already dismissed
     } finally {
       setRespondingReq(false);
     }

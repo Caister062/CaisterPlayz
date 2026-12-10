@@ -294,8 +294,13 @@ async function syncGlobalBeacons(db: LocalDb): Promise<void> {
           if (db.beacons.length !== before) changed = true;
         } else if (payload.type === 'join_request' && payload.request?.id) {
           const req: JoinRequest = payload.request;
+          const existing = (db.joinRequests || []).find((r) => r.id === req.id);
+          // Never let an older replayed "pending" event overwrite an already accepted/declined request
+          if (existing && existing.status !== 'pending' && req.status === 'pending') {
+            continue;
+          }
           const list = (db.joinRequests || []).filter(
-            (r) => !(r.beaconId === req.beaconId && r.userId === req.userId)
+            (r) => r.id !== req.id && !(r.beaconId === req.beaconId && r.userId === req.userId && r.status === 'pending')
           );
           db.joinRequests = [...list, req];
           changed = true;
@@ -857,6 +862,8 @@ export const api = {
     }
 
     await saveDb(db);
+    publishGlobalEvent({ type: 'upsert_beacon', beacon: stripHeavyMedia(beacon) });
+    publishGlobalEvent({ type: 'join_request', request: req });
     return {
       beacon: hydrateBeacon(beacon, db, currentUserId),
       request: req,

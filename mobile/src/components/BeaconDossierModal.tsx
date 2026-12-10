@@ -254,7 +254,7 @@ export function BeaconDossierModal({
                   <Image
                     source={{ uri: resolveMediaUrl(beacon.mediaUrl) }}
                     style={styles.mediaImg}
-                    resizeMode="cover"
+                    resizeMode="contain"
                   />
                 ))}
 
@@ -506,9 +506,12 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: COLORS.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1.5,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: 1.5,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     maxHeight: '92%',
     paddingBottom: 24,
   },
@@ -607,9 +610,11 @@ const styles = StyleSheet.create({
   },
   mediaImg: {
     width: '100%',
-    height: 200,
-    borderRadius: 14,
-    backgroundColor: COLORS.bg,
+    aspectRatio: 720 / 440,
+    borderRadius: 10,
+    backgroundColor: '#05070A',
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
   },
   gameCard: {
     flexDirection: 'row',

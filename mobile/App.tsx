@@ -248,7 +248,7 @@ export default function App() {
       const res = await api.createBeacon({
         realm: 'fortnite',
         signalType: 'squad_call',
-        title: `Dropping ${poiName}`,
+        title: `Landing at ${poiName}`,
         brief: `Fortnite Display Name: ${epicTag} · Locked landing spot at ${poiName}`,
         mapX: preload.mapX ?? 0.5,
         mapY: preload.mapY ?? 0.5,
@@ -395,7 +395,7 @@ export default function App() {
                 const res = await api.createBeacon({
                   realm: 'fortnite',
                   signalType: 'squad_call',
-                  title: `Dropping ${poiName}`,
+                  title: `Landing at ${poiName}`,
                   brief: `Locked landing spot at ${poiName}`,
                   mapX: pending.mapX ?? 0.5,
                   mapY: pending.mapY ?? 0.5,

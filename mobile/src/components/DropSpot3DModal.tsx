@@ -288,7 +288,7 @@ export function DropSpot3DModal({
             <View>
               <Text style={styles.eyebrow}>3D EXAMPLE · RENDER RANGE VIEW</Text>
               <Text style={styles.title}>
-                {picked ? `Dropping at ${picked.poiName}` : 'Tap Any Spot on the Map'}
+                {picked ? `Landing at ${picked.poiName}` : 'Tap Any Spot on the Map'}
               </Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>

@@ -122,14 +122,7 @@ export function AtlasScreen({
       {/* BOTTOM SECTION: Big Circular Current Map + "Current Map" label */}
       <View style={styles.mapSection}>
         <Pressable
-          onPress={() =>
-            onOpenComposer({
-              realm: 'fortnite',
-              mapX: 0.5,
-              mapY: 0.5,
-              sectorLabel: 'Current Map',
-            })
-          }
+          onPress={() => setShow3DModal(true)}
           style={[
             styles.mapCircle,
             {
@@ -228,14 +221,7 @@ export function AtlasScreen({
               Any online website users will appear here when in a lock on landing spot.
             </Text>
             <Pressable
-              onPress={() =>
-                onOpenComposer({
-                  realm: 'fortnite',
-                  mapX: 0.5,
-                  mapY: 0.5,
-                  sectorLabel: 'Landing Spot',
-                })
-              }
+              onPress={() => setShow3DModal(true)}
               style={styles.lockSpotBtn}
             >
               <Text style={styles.lockSpotBtnText}>LOCK A LANDING SPOT</Text>

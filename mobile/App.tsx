@@ -187,14 +187,33 @@ export default function App() {
     setRefreshing(false);
   };
 
-  const handleRequestDeploy = (preload: DraftPreload) => {
+  const handleRequestDeploy = async (preload: DraftPreload) => {
     if (!user) {
       pendingPreloadRef.current = preload;
       setAuthVisible(true);
       return;
     }
-    setComposerPreload(preload);
-    setComposerVisible(true);
+    // Instant 1-click landing spot lock — no giant form modal!
+    try {
+      const poiName = preload.sectorLabel || 'Landing Spot';
+      const res = await api.createBeacon({
+        realm: 'fortnite',
+        signalType: 'squad_call',
+        title: `Dropping ${poiName}`,
+        brief: `Locked landing spot at ${poiName}`,
+        mapX: preload.mapX ?? 0.5,
+        mapY: preload.mapY ?? 0.5,
+        sectorId: preload.sectorId || 'custom_drop',
+        sectorLabel: poiName,
+        squadMax: 4,
+        mediaUrl: preload.mediaUrl || undefined,
+      });
+      setBeacons((prev) => [res.beacon, ...prev.filter((x) => x.id !== res.beacon.id)]);
+      setActiveBeaconId(res.beacon.id);
+    } catch {
+      setComposerPreload(preload);
+      setComposerVisible(true);
+    }
   };
 
   const accent = realmAccent(realm);
@@ -248,13 +267,30 @@ export default function App() {
         <AuthGateModal
           visible={authVisible}
           onClose={() => setAuthVisible(false)}
-          onAuthenticated={(u) => {
+          onAuthenticated={async (u) => {
             setUser(u);
             if (pendingPreloadRef.current) {
               const pending = pendingPreloadRef.current;
               pendingPreloadRef.current = null;
-              setComposerPreload(pending);
-              setComposerVisible(true);
+              const poiName = pending.sectorLabel || 'Landing Spot';
+              try {
+                const res = await api.createBeacon({
+                  realm: 'fortnite',
+                  signalType: 'squad_call',
+                  title: `Dropping ${poiName}`,
+                  brief: `Locked landing spot at ${poiName}`,
+                  mapX: pending.mapX ?? 0.5,
+                  mapY: pending.mapY ?? 0.5,
+                  sectorId: pending.sectorId || 'custom_drop',
+                  sectorLabel: poiName,
+                  squadMax: 4,
+                  mediaUrl: pending.mediaUrl || undefined,
+                });
+                setBeacons((prev) => [res.beacon, ...prev.filter((x) => x.id !== res.beacon.id)]);
+                setActiveBeaconId(res.beacon.id);
+              } catch {
+                // ignore
+              }
             }
           }}
         />

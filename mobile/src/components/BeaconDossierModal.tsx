@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../services/api';
+import { api, JoinRequest } from '../services/api';
 import { resolveMediaUrl } from '../config';
 import { Beacon, Transmission, UserProfile } from '../types';
 import {
@@ -49,22 +49,27 @@ export function BeaconDossierModal({
   const [radioText, setRadioText] = useState('');
   const [sending, setSending] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [pendingRequests, setPendingRequests] = useState<JoinRequest[]>([]);
+  const [myRequest, setMyRequest] = useState<JoinRequest | null>(null);
 
   useEffect(() => {
     if (!beaconId) {
       setBeacon(null);
       setTransmissions([]);
+      setPendingRequests([]);
+      setMyRequest(null);
       return;
     }
     let active = true;
     setLoading(true);
     setStatusMsg(null);
-    api
-      .getBeacon(beaconId)
-      .then((res) => {
+    Promise.all([api.getBeacon(beaconId), api.getJoinRequests(beaconId)])
+      .then(([res, reqs]) => {
         if (!active) return;
         setBeacon(res.beacon);
         setTransmissions(res.transmissions);
+        setPendingRequests(reqs.pending);
+        setMyRequest(reqs.myRequest);
       })
       .catch((err: Error) => {
         if (active) setStatusMsg(err.message);
@@ -92,10 +97,35 @@ export function BeaconDossierModal({
   const handleSquadToggle = async () => {
     if (!currentUser) return onRequireAuth();
     if (!beacon) return;
+    setStatusMsg(null);
     try {
-      const res = await api.toggleSquad(beacon.id, 'Ready to drop');
+      if (beacon.viewerInSquad) {
+        const res = await api.toggleSquad(beacon.id);
+        setBeacon(res.beacon);
+        onBeaconUpdated(res.beacon);
+      } else {
+        const res = await api.requestJoinSquad(beacon.id);
+        setMyRequest(res.request);
+        setStatusMsg('Join request sent to the host!');
+      }
+    } catch (err: unknown) {
+      setStatusMsg((err as Error).message);
+    }
+  };
+
+  const handleRespondRequest = async (requestId: string, decision: 'accept' | 'decline') => {
+    if (!beacon) return;
+    setStatusMsg(null);
+    try {
+      const res = await api.respondJoinRequest(requestId, decision);
       setBeacon(res.beacon);
       onBeaconUpdated(res.beacon);
+      setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
+      setStatusMsg(
+        decision === 'accept'
+          ? `Accepted @${res.request.callsign} into your squad!`
+          : `Declined @${res.request.callsign} — they have been notified.`
+      );
     } catch (err: unknown) {
       setStatusMsg((err as Error).message);
     }
@@ -382,10 +412,45 @@ export function BeaconDossierModal({
                   >
                     {beacon.viewerInSquad
                       ? `IN SQUAD (${beacon.squadMembers.length}/${beacon.squadMax})`
-                      : `JOIN SQUAD (${beacon.squadMembers.length}/${beacon.squadMax})`}
+                      : myRequest?.status === 'pending'
+                      ? 'REQUEST PENDING...'
+                      : myRequest?.status === 'declined'
+                      ? 'DECLINED — REQUEST AGAIN'
+                      : `REQUEST TO JOIN (${beacon.squadMembers.length}/${beacon.squadMax})`}
                   </Text>
                 </Pressable>
               </View>
+
+              {/* Host Approval Panel for Incoming Join Requests */}
+              {isOwner && pendingRequests.length > 0 && (
+                <View style={[styles.sectionBox, { borderColor: '#38BDF8' }]}>
+                  <Text style={[styles.sectionTitle, { color: '#38BDF8' }]}>
+                    JOIN REQUESTS ({pendingRequests.length})
+                  </Text>
+                  <View style={{ gap: 8 }}>
+                    {pendingRequests.map((req) => (
+                      <View key={req.id} style={styles.reqRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.slotName}>{req.displayName}</Text>
+                          <Text style={styles.slotMeta}>@{req.callsign} wants to join</Text>
+                        </View>
+                        <Pressable
+                          onPress={() => handleRespondRequest(req.id, 'accept')}
+                          style={styles.acceptBtn}
+                        >
+                          <Text style={styles.acceptText}>ACCEPT</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => handleRespondRequest(req.id, 'decline')}
+                          style={styles.declineBtn}
+                        >
+                          <Text style={styles.declineText}>DECLINE</Text>
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
 
               {/* Squad Slots Visualization */}
               <View style={styles.sectionBox}>
@@ -886,4 +951,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
   },
+  reqRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  acceptBtn: {
+    backgroundColor: '#22C55E',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  acceptText: { color: '#05070A', fontSize: 10, fontWeight: '900' },
+  declineBtn: {
+    backgroundColor: 'rgba(239,68,68,0.18)',
+    borderWidth: 1,
+    borderColor: COLORS.danger,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  declineText: { color: COLORS.danger, fontSize: 10, fontWeight: '900' },
 });

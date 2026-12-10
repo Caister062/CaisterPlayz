@@ -12,7 +12,13 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { api, CommunityPoll, GlobalAnnouncement, hydrateStoredConfig } from './src/services/api';
+import {
+  api,
+  CommunityPoll,
+  GlobalAnnouncement,
+  hydrateStoredConfig,
+  UserNotification,
+} from './src/services/api';
 import {
   Beacon,
   DraftPreload,
@@ -68,6 +74,7 @@ export default function App() {
   const [announcement, setAnnouncement] = useState<GlobalAnnouncement | null>(null);
   const [featuredPoll, setFeaturedPoll] = useState<CommunityPoll | null>(null);
   const [dismissedPollId, setDismissedPollId] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [mapLoading, setMapLoading] = useState(true);
   const [mapError, setMapError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -130,15 +137,17 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [h, b, comm] = await Promise.all([
+      const [h, b, comm, notifRes] = await Promise.all([
         api.health(),
         api.listBeacons(),
         api.getCommunity(),
+        api.getMyNotifications(),
       ]);
       setHealth(h);
       setBeacons(b.beacons);
       setAnnouncement(comm.announcement);
       setFeaturedPoll(comm.polls?.[0] || null);
+      setNotifications(notifRes.notifications);
     } catch {
       setHealth(null);
     }
@@ -224,6 +233,36 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top']}>
         <StatusBar style="light" />
+
+        {/* LIVE JOIN REQUEST ACCEPTED / DECLINED MESSAGE */}
+        {notifications.length > 0 && (
+          <View
+            style={[
+              styles.notifBar,
+              {
+                borderBottomColor:
+                  notifications[0].kind === 'accepted' ? '#22C55E' : COLORS.danger,
+              },
+            ]}
+          >
+            <Ionicons
+              name={notifications[0].kind === 'accepted' ? 'checkmark-circle' : 'close-circle'}
+              size={16}
+              color={notifications[0].kind === 'accepted' ? '#22C55E' : COLORS.danger}
+            />
+            <Text style={styles.notifText}>{notifications[0].message}</Text>
+            <Pressable
+              onPress={async () => {
+                const id = notifications[0].id;
+                await api.dismissNotification(id);
+                setNotifications((prev) => prev.filter((n) => n.id !== id));
+              }}
+              style={{ padding: 4 }}
+            >
+              <Ionicons name="close" size={16} color={COLORS.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
         {/* TOP NAVIGATION BAR (World Map Only) */}
         <View style={styles.topBar}>
@@ -332,6 +371,22 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: COLORS.bgDeep,
+  },
+  notifBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#0A1016',
+    borderBottomWidth: 2,
+  },
+  notifText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+    flexShrink: 1,
   },
   globalAnnounceBar: {
     alignItems: 'center',

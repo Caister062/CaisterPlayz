@@ -245,7 +245,7 @@ export function AtlasScreen({
                   </Text>
                 </View>
                 <View style={styles.joinTeamPill}>
-                  <Text style={styles.joinTeamText}>JOIN</Text>
+                  <Text style={styles.joinTeamText}>VIEW</Text>
                 </View>
               </Pressable>
             ))}

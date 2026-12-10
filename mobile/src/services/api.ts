@@ -66,6 +66,24 @@ export interface CommunityPoll {
   }[];
 }
 
+export interface JoinRequest {
+  id: string;
+  beaconId: string;
+  userId: string;
+  callsign: string;
+  displayName: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: string;
+}
+
+export interface UserNotification {
+  id: string;
+  userId: string;
+  message: string;
+  kind: 'accepted' | 'declined';
+  createdAt: string;
+}
+
 interface StoredDb {
   users: StoredUser[];
   beacons: Beacon[];
@@ -76,6 +94,8 @@ interface StoredDb {
   announcement: GlobalAnnouncement | null;
   globalChat: GlobalChatMessage[];
   polls: CommunityPoll[];
+  joinRequests?: JoinRequest[];
+  notifications?: UserNotification[];
 }
 
 const EMPTY_DB: StoredDb = {
@@ -641,6 +661,122 @@ export const api = {
     }
     await saveDb(db);
     return { beacon: hydrateBeacon(found, db, user.id) };
+  },
+
+  getJoinRequests: async (beaconId: string) => {
+    const db = await loadDb();
+    const all = (db.joinRequests || []).filter((r) => r.beaconId === beaconId);
+    const pending = all.filter((r) => r.status === 'pending');
+    const myRequest = currentUserId
+      ? all.find((r) => r.userId === currentUserId) || null
+      : null;
+    return { pending, myRequest };
+  },
+
+  requestJoinSquad: async (beaconId: string) => {
+    const db = await loadDb();
+    const user = db.users.find((u) => u.id === currentUserId);
+    if (!user) throw new Error('Sign in first to request to join.');
+    const beacon = db.beacons.find((b) => b.id === beaconId);
+    if (!beacon) throw new Error('Post not found.');
+    if (beacon.author?.id === user.id) throw new Error('You are already the host.');
+    if (beacon.squadMembers.some((m) => m.userId === user.id)) {
+      throw new Error('You are already in this squad.');
+    }
+    if (beacon.squadMembers.length >= beacon.squadMax) {
+      throw new Error('This squad is already full.');
+    }
+    const list = (db.joinRequests || []).filter(
+      (r) => !(r.beaconId === beaconId && r.userId === user.id)
+    );
+    const req: JoinRequest = {
+      id: uid(),
+      beaconId,
+      userId: user.id,
+      callsign: user.callsign,
+      displayName: user.displayName,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    db.joinRequests = [...list, req];
+    await saveDb(db);
+    return { request: req };
+  },
+
+  respondJoinRequest: async (requestId: string, decision: 'accept' | 'decline') => {
+    const db = await loadDb();
+    const host = db.users.find((u) => u.id === currentUserId);
+    if (!host) throw new Error('Sign in first.');
+    const req = (db.joinRequests || []).find((r) => r.id === requestId);
+    if (!req) throw new Error('Join request not found.');
+    const beacon = db.beacons.find((b) => b.id === req.beaconId);
+    if (!beacon) throw new Error('Post not found.');
+    if (beacon.author?.id !== host.id) {
+      throw new Error('Only the post host can accept or decline requests.');
+    }
+
+    if (decision === 'accept') {
+      if (beacon.squadMembers.length >= beacon.squadMax) {
+        throw new Error('Squad is already full.');
+      }
+      req.status = 'accepted';
+      const requester = db.users.find((u) => u.id === req.userId);
+      if (!beacon.squadMembers.some((m) => m.userId === req.userId)) {
+        beacon.squadMembers.push({
+          userId: req.userId,
+          callsign: req.callsign,
+          displayName: req.displayName,
+          epicName: requester?.epicName || '',
+          robloxUsername: requester?.robloxUsername || '',
+          robloxAvatarUrl: requester?.robloxAvatarUrl || '',
+          roleNote: 'Accepted',
+          joinedAt: new Date().toISOString(),
+        });
+      }
+      db.notifications = [
+        {
+          id: uid(),
+          userId: req.userId,
+          kind: 'accepted',
+          message: `@${host.callsign} accepted your request! You joined "${beacon.title}".`,
+          createdAt: new Date().toISOString(),
+        },
+        ...(db.notifications || []),
+      ];
+    } else {
+      req.status = 'declined';
+      db.notifications = [
+        {
+          id: uid(),
+          userId: req.userId,
+          kind: 'declined',
+          message: `@${host.callsign} declined your request to join "${beacon.title}".`,
+          createdAt: new Date().toISOString(),
+        },
+        ...(db.notifications || []),
+      ];
+    }
+
+    await saveDb(db);
+    return {
+      beacon: hydrateBeacon(beacon, db, currentUserId),
+      request: req,
+    };
+  },
+
+  getMyNotifications: async () => {
+    const db = await loadDb();
+    if (!currentUserId) return { notifications: [] as UserNotification[] };
+    return {
+      notifications: (db.notifications || []).filter((n) => n.userId === currentUserId),
+    };
+  },
+
+  dismissNotification: async (id: string) => {
+    const db = await loadDb();
+    db.notifications = (db.notifications || []).filter((n) => n.id !== id);
+    await saveDb(db);
+    return { ok: true };
   },
 
   sendTransmission: async (id: string, body: string) => {

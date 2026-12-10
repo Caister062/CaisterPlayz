@@ -193,16 +193,22 @@ export function DropSpot3DModal({
             const ctx = canvas.getContext('2d');
             if (!ctx) return resolve(mapUri);
 
-            // Crop around exact clicked spot within Fortnite render range
-            const cropFraction = 1 / rangeZoom;
-            const sw = img.naturalWidth * cropFraction;
-            const sh = img.naturalHeight * cropFraction * (outH / outW);
-            const sx = Math.max(0, Math.min(img.naturalWidth - sw, picked.mapX * img.naturalWidth - sw / 2));
-            const sy = Math.max(0, Math.min(img.naturalHeight - sh, picked.mapY * img.naturalHeight - sh / 2));
-
             ctx.fillStyle = '#05070A';
             ctx.fillRect(0, 0, outW, outH);
-            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+            // Draw the exact same centered spot, zoom, and rotation as the 3D viewport
+            ctx.save();
+            ctx.translate(outW / 2, outH / 2);
+            ctx.rotate((yaw * Math.PI) / 180);
+            const drawSize = outW * rangeZoom;
+            ctx.drawImage(
+              img,
+              -picked.mapX * drawSize,
+              -picked.mapY * drawSize,
+              drawSize,
+              drawSize
+            );
+            ctx.restore();
 
             // Subtle dark gradient at bottom for POI readability
             const grad = ctx.createLinearGradient(0, outH * 0.55, 0, outH);
@@ -328,11 +334,12 @@ export function DropSpot3DModal({
                         alt={picked.poiName}
                         draggable={false}
                         style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                          transformOrigin: `${picked.mapX * 100}% ${picked.mapY * 100}%`,
-                          transform: `rotateX(${tilt}deg) rotateZ(${yaw}deg) scale(${rangeZoom})`,
+                          width: '560px',
+                          height: '560px',
+                          flexShrink: 0,
+                          objectFit: 'fill',
+                          transformOrigin: 'center center',
+                          transform: `rotateX(${tilt}deg) rotateZ(${yaw}deg) scale(${rangeZoom}) translate(${(0.5 - picked.mapX) * 100}%, ${(0.5 - picked.mapY) * 100}%)`,
                           pointerEvents: 'none',
                         }}
                       />
@@ -444,7 +451,7 @@ export function DropSpot3DModal({
                     <Image
                       source={{ uri: capturedPhoto }}
                       style={styles.previewImg}
-                      resizeMode="cover"
+                      resizeMode="contain"
                     />
                     <Text style={styles.epicLabel}>YOUR FORTNITE DISPLAY NAME (REQUIRED)</Text>
                     <TextInput
@@ -703,7 +710,7 @@ const styles = StyleSheet.create({
   },
   previewImg: {
     width: '100%',
-    height: 190,
+    aspectRatio: 720 / 440,
     backgroundColor: '#000',
   },
   confirmBtn: {

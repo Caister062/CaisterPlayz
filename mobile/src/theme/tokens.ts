@@ -181,7 +181,7 @@ export function formatCompactNumber(n?: number | null): string {
   if (abs >= 1_000_000_000_000) return `${trim(n / 1_000_000_000_000)}T`;
   if (abs >= 1_000_000_000) return `${trim(n / 1_000_000_000)}B`;
   if (abs >= 1_000_000) return `${trim(n / 1_000_000)}M`;
-  if (abs >= 1_000) return `${trim(n / 1_000)}K`;
+  if (abs >= 1_000) return `${trim(n / 1_000)}k`;
   return String(Math.round(n));
 }
 

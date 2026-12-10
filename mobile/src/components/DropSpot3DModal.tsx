@@ -137,6 +137,22 @@ export function DropSpot3DModal({
     setYaw(0);
   };
 
+  const handleNudge = (dx: number, dy: number) => {
+    setPicked((prev) => {
+      if (!prev) return prev;
+      const nextX = Math.max(0.03, Math.min(0.97, prev.mapX + dx));
+      const nextY = Math.max(0.03, Math.min(0.97, prev.mapY + dy));
+      const nearest = findNearestPoi(mapData?.pois || [], nextX, nextY);
+      return {
+        mapX: nextX,
+        mapY: nextY,
+        poiId: nearest?.id || prev.poiId,
+        poiName: nearest?.name || prev.poiName,
+      };
+    });
+    setCapturedPhoto(null);
+  };
+
   // Capture an in-memory render-range photo without touching any user files!
   const handleTakePhoto = async () => {
     if (!picked || !mapUri) return;
@@ -332,6 +348,27 @@ export function DropSpot3DModal({
 
                   <View pointerEvents="none" style={styles.dragHintBar}>
                     <Text style={styles.dragHintText}>DRAG TO LOOK AROUND 360° & TILT</Text>
+                  </View>
+                </View>
+
+                {/* Fine-Tune Inch-by-Inch Spot Mover */}
+                <View style={styles.nudgeBar}>
+                  <Text style={styles.nudgeLabel}>
+                    MOVE SPOT INCH BY INCH ({(picked.mapX * 100).toFixed(1)}, {(picked.mapY * 100).toFixed(1)})
+                  </Text>
+                  <View style={styles.nudgeRow}>
+                    <Pressable onPress={() => handleNudge(-0.004, 0)} style={styles.nudgeBtn}>
+                      <Ionicons name="arrow-back" size={16} color="#FF7A00" />
+                    </Pressable>
+                    <Pressable onPress={() => handleNudge(0, -0.004)} style={styles.nudgeBtn}>
+                      <Ionicons name="arrow-up" size={16} color="#FF7A00" />
+                    </Pressable>
+                    <Pressable onPress={() => handleNudge(0, 0.004)} style={styles.nudgeBtn}>
+                      <Ionicons name="arrow-down" size={16} color="#FF7A00" />
+                    </Pressable>
+                    <Pressable onPress={() => handleNudge(0.004, 0)} style={styles.nudgeBtn}>
+                      <Ionicons name="arrow-forward" size={16} color="#FF7A00" />
+                    </Pressable>
                   </View>
                 </View>
 
@@ -565,6 +602,33 @@ const styles = StyleSheet.create({
   controlsRow: {
     flexDirection: 'row',
     gap: 8,
+  },
+  nudgeBar: {
+    padding: 10,
+    backgroundColor: COLORS.bgDeep,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+    gap: 8,
+  },
+  nudgeLabel: {
+    color: '#38BDF8',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+    textAlign: 'center',
+  },
+  nudgeRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  nudgeBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
   },
   ctrlBtn: {
     flex: 1,

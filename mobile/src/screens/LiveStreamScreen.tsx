@@ -563,23 +563,48 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
   }
 
   // LIVE STREAMS DIRECTORY + GO LIVE PANEL
+  const anyLive = streams.length > 0;
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.heroRow}>
-        <View>
+        {/* STREAM TRACKER (Read-only — matches Live Tracker style) */}
+        <View pointerEvents="none" style={styles.streamTrackerBubble}>
+          <Text style={styles.streamTrackerTitle}>Stream{'\n'}Tracker</Text>
+          <View style={styles.trackerDotsRow}>
+            <View
+              style={[
+                styles.trackerDot,
+                styles.trackerGreenDot,
+                !anyLive && styles.trackerDotDim,
+              ]}
+            />
+            <View
+              style={[
+                styles.trackerDot,
+                styles.trackerRedDot,
+                anyLive && styles.trackerDotDim,
+              ]}
+            />
+          </View>
+          <Text style={styles.streamTrackerStatus}>
+            {anyLive ? `${formatCompactNumber(streams.length)} LIVE NOW` : 'Offline'}
+          </Text>
+        </View>
+
+        <View style={{ flex: 1, alignItems: 'flex-end', gap: 8 }}>
           <Text style={styles.pageEyebrow}>REAL VIEWERS · REAL LIVE CHAT</Text>
           <Text style={styles.pageTitle}>CaisterPlayz Live</Text>
+          <Pressable
+            onPress={() => {
+              if (!currentUser) return onRequireAuth();
+              setShowGoLive((v) => !v);
+            }}
+            style={styles.goLiveBtn}
+          >
+            <Ionicons name="radio" size={16} color="#05070A" />
+            <Text style={styles.goLiveBtnText}>{showGoLive ? 'CANCEL' : 'GO LIVE'}</Text>
+          </Pressable>
         </View>
-        <Pressable
-          onPress={() => {
-            if (!currentUser) return onRequireAuth();
-            setShowGoLive((v) => !v);
-          }}
-          style={styles.goLiveBtn}
-        >
-          <Ionicons name="radio" size={16} color="#05070A" />
-          <Text style={styles.goLiveBtnText}>{showGoLive ? 'CANCEL' : 'GO LIVE'}</Text>
-        </Pressable>
       </View>
 
       {showGoLive && (
@@ -687,7 +712,51 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bgDeep },
   content: { padding: 18, gap: 16, maxWidth: 920, width: '100%', alignSelf: 'center' },
-  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
+  streamTrackerBubble: {
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: '#38BDF8',
+    backgroundColor: '#0A1018',
+    alignItems: 'center',
+    minWidth: 132,
+    gap: 6,
+  },
+  streamTrackerTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  trackerDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginVertical: 2,
+  },
+  trackerDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  trackerGreenDot: {
+    backgroundColor: '#22C55E',
+  },
+  trackerRedDot: {
+    backgroundColor: '#EF4444',
+  },
+  trackerDotDim: {
+    opacity: 0.22,
+  },
+  streamTrackerStatus: {
+    color: '#FF7A00',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
   pageEyebrow: { color: '#38BDF8', fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   pageTitle: { color: '#FFFFFF', fontSize: 24, fontWeight: '900', marginTop: 2 },
   goLiveBtn: {

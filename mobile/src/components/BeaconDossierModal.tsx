@@ -206,14 +206,16 @@ export function BeaconDossierModal({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
       >
-        <View style={[styles.sheet, { borderColor: accent }]}>
+        <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: meta.color }]}>
                 {beacon ? `${beacon.realm.toUpperCase()} · ${meta.label.toUpperCase()}` : 'LOADING DOSSIER'}
               </Text>
               <Text style={styles.title} numberOfLines={2}>
-                {beacon?.title || 'Syncing live beacon...'}
+                {beacon?.title
+                  ? beacon.title.replace(/^Dropping\s+/i, 'Landing at ')
+                  : 'Loading post...'}
               </Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
@@ -573,11 +575,12 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   sheet: {
-    backgroundColor: '#0B1018',
-    borderRadius: 20,
-    borderWidth: 1.5,
+    backgroundColor: '#111622',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     width: '100%',
-    maxWidth: 640,
+    maxWidth: 580,
     alignSelf: 'center',
     maxHeight: '90%',
     paddingBottom: 16,

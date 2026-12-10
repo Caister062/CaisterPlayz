@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   GestureResponderEvent,
   Image,
   LayoutChangeEvent,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -45,10 +46,37 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
     poiId: string;
   } | null>(null);
   const [yaw, setYaw] = useState(0);
-  const [tilt, setTilt] = useState(52);
+  const [tilt, setTilt] = useState(54);
   const [rangeZoom, setRangeZoom] = useState(3.4); // ~350m Fortnite render range
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
+
+  const dragStartRef = useRef({ yaw: 0, tilt: 54 });
+  const yawRef = useRef(0);
+  const tiltRef = useRef(54);
+  yawRef.current = yaw;
+  tiltRef.current = tilt;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          dragStartRef.current = { yaw: yawRef.current, tilt: tiltRef.current };
+        },
+        onPanResponderMove: (_evt, gestureState) => {
+          const nextYaw = (dragStartRef.current.yaw + gestureState.dx * 0.75) % 360;
+          const nextTilt = Math.max(15, Math.min(72, dragStartRef.current.tilt - gestureState.dy * 0.25));
+          setYaw(nextYaw);
+          setTilt(nextTilt);
+        },
+      }),
+    []
+  );
+
+  const normalizedDeg = ((Math.round(yaw) % 360) + 360) % 360;
+  const compassDir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(normalizedDeg / 45) % 8];
 
   const mapUri = useMemo(
     () => mapData?.images?.pois || mapData?.images?.blank || '',
@@ -218,8 +246,8 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
               </>
             ) : (
               <>
-                {/* LIVE 3D RENDER-RANGE VIEWPORT */}
-                <View style={styles.viewport3D}>
+                {/* LIVE 3D 360° DRAG-TO-LOOK RENDER-RANGE VIEWPORT */}
+                <View style={styles.viewport3D} {...panResponder.panHandlers}>
                   {Platform.OS === 'web' ? (
                     <View
                       style={
@@ -230,19 +258,22 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
                           overflow: 'hidden',
                           alignItems: 'center',
                           justifyContent: 'center',
+                          cursor: 'grab',
+                          userSelect: 'none',
                         } as any
                       }
                     >
                       <img
                         src={mapUri}
                         alt={picked.poiName}
+                        draggable={false}
                         style={{
                           width: '100%',
                           height: '100%',
                           objectFit: 'cover',
                           transformOrigin: `${picked.mapX * 100}% ${picked.mapY * 100}%`,
                           transform: `rotateX(${tilt}deg) rotateZ(${yaw}deg) scale(${rangeZoom})`,
-                          transition: 'transform 220ms ease-out',
+                          pointerEvents: 'none',
                         }}
                       />
                     </View>
@@ -251,7 +282,7 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
                       source={{ uri: mapUri }}
                       style={[
                         StyleSheet.absoluteFill,
-                        { transform: [{ scale: rangeZoom }] },
+                        { transform: [{ scale: rangeZoom }, { rotate: `${yaw}deg` }] },
                       ]}
                       resizeMode="cover"
                     />
@@ -267,7 +298,7 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
                   <View pointerEvents="none" style={styles.hudTop}>
                     <View style={styles.hudPill}>
                       <Text style={styles.hudPillText}>
-                        3D VIEW · {renderRangeMeters}m RENDER RANGE
+                        360° · {String(normalizedDeg).padStart(3, '0')}° {compassDir} · {renderRangeMeters}m
                       </Text>
                     </View>
                     <View style={[styles.hudPill, { borderColor: '#FF7A00' }]}>
@@ -275,6 +306,10 @@ export function DropSpot3DModal({ visible, mapData, onClose, onConfirmDrop }: Pr
                         {picked.poiName.toUpperCase()}
                       </Text>
                     </View>
+                  </View>
+
+                  <View pointerEvents="none" style={styles.dragHintBar}>
+                    <Text style={styles.dragHintText}>DRAG TO LOOK AROUND 360° & TILT</Text>
                   </View>
                 </View>
 
@@ -473,6 +508,22 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.8,
+  },
+  dragHintBar: {
+    position: 'absolute',
+    bottom: 8,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(5, 7, 10, 0.78)',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  dragHintText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1,
   },
   controlsRow: {
     flexDirection: 'row',

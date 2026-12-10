@@ -51,6 +51,14 @@ export function BeaconDossierModal({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [pendingRequests, setPendingRequests] = useState<JoinRequest[]>([]);
   const [myRequest, setMyRequest] = useState<JoinRequest | null>(null);
+  const [reportMenuOpen, setReportMenuOpen] = useState(false);
+
+  const REPORT_REASONS = [
+    'Toxic behavior',
+    'Inappropriate name or profile image',
+    'Slurring',
+    'Cursing',
+  ] as const;
 
   useEffect(() => {
     if (!beaconId) {
@@ -158,12 +166,19 @@ export function BeaconDossierModal({
     }
   };
 
-  const handleReport = async () => {
+  const handleReport = () => {
+    if (!currentUser) return onRequireAuth();
+    if (!beacon) return;
+    setReportMenuOpen((prev) => !prev);
+  };
+
+  const handleSubmitReport = async (reason: string) => {
     if (!currentUser) return onRequireAuth();
     if (!beacon) return;
     try {
-      await api.report('beacon', beacon.id, 'Reported from CaisterPlayz Dossier');
-      setStatusMsg('Report recorded. Thank you for keeping CaisterPlayz safe.');
+      await api.report('beacon', beacon.id, reason);
+      setReportMenuOpen(false);
+      setStatusMsg(`Report submitted (${reason}). Thank you for keeping CaisterPlayz safe.`);
     } catch (err: unknown) {
       setStatusMsg((err as Error).message);
     }
@@ -537,6 +552,33 @@ export function BeaconDossierModal({
               </View>
 
               {statusMsg && <Text style={styles.statusText}>{statusMsg}</Text>}
+
+              {/* 4-Option Report Reason Picker */}
+              {reportMenuOpen && !isOwner && (
+                <View style={styles.reportCard}>
+                  <View style={styles.reportHeader}>
+                    <Text style={styles.reportTitle}>SELECT A REPORT REASON</Text>
+                    <Pressable onPress={() => setReportMenuOpen(false)}>
+                      <Ionicons name="close" size={16} color={COLORS.textMuted} />
+                    </Pressable>
+                  </View>
+                  <View style={{ gap: 8 }}>
+                    {REPORT_REASONS.map((reason) => (
+                      <Pressable
+                        key={reason}
+                        onPress={() => handleSubmitReport(reason)}
+                        style={({ pressed }) => [
+                          styles.reportOptionBtn,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                      >
+                        <Ionicons name="flag" size={14} color={COLORS.danger} />
+                        <Text style={styles.reportOptionText}>{reason}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              )}
 
               {/* Safety / Owner Controls (Apple App Store Guideline 1.2) */}
               <View style={styles.safetyRow}>
@@ -981,4 +1023,39 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   declineText: { color: COLORS.danger, fontSize: 10, fontWeight: '900' },
+  reportCard: {
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#0A0E16',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.45)',
+    gap: 10,
+  },
+  reportHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  reportTitle: {
+    color: '#EF4444',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  reportOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#131A26',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  reportOptionText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
 });

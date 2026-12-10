@@ -41,6 +41,22 @@ interface Props {
 }
 
 const STREAMS_TOPIC = 'caisterplayz_streams_live_v1';
+const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+
+function waitForIceComplete(pc: RTCPeerConnection, timeoutMs = 1500): Promise<void> {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    const onState = () => {
+      if (pc.iceGatheringState === 'complete') {
+        clearTimeout(timer);
+        pc.removeEventListener('icegatheringstatechange', onState);
+        resolve();
+      }
+    };
+    pc.addEventListener('icegatheringstatechange', onState);
+  });
+}
 
 function extractYouTubeEmbed(input: string): string | undefined {
   const s = input.trim();
@@ -77,7 +93,11 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [rtcStatus, setRtcStatus] = useState<'idle' | 'connecting' | 'connected'>('idle');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hostPeersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const viewerPeerRef = useRef<RTCPeerConnection | null>(null);
 
   // Active room real viewers & real chat
   const [viewerCount, setViewerCount] = useState(0);
@@ -124,12 +144,148 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
     return () => clearInterval(id);
   }, [fetchStreams]);
 
-  // Attach local MediaStream to HTML video element on web
+  // Attach local or remote MediaStream to HTML video element on web
   useEffect(() => {
-    if (Platform.OS === 'web' && videoRef.current && localStream) {
-      videoRef.current.srcObject = localStream;
+    if (Platform.OS === 'web' && videoRef.current) {
+      videoRef.current.srcObject = localStream || remoteStream || null;
     }
-  }, [localStream, activeStream]);
+  }, [localStream, remoteStream, activeStream]);
+
+  // Real peer-to-peer WebRTC live video & audio signaling
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof RTCPeerConnection === 'undefined') return;
+    if (!activeStream || activeStream.youtubeEmbedUrl) return;
+
+    const isHost = currentUser?.id === activeStream.hostId;
+    const rtcTopic = `caisterplayz_rtc_${activeStream.id}`;
+    const myId = currentUser?.id || viewerIdRef.current;
+    const handledMsgs = new Set<string>();
+    let cancelled = false;
+
+    if (isHost && localStream) {
+      setRtcStatus('connected');
+      const pollHost = async () => {
+        try {
+          const res = await fetch(`https://ntfy.sh/${rtcTopic}/json?poll=1&since=all`);
+          if (!res.ok || cancelled) return;
+          const text = await res.text();
+          if (!text.trim()) return;
+          for (const line of text.trim().split('\n')) {
+            try {
+              const env = JSON.parse(line);
+              if (env.event !== 'message' || !env.message || handledMsgs.has(env.id)) continue;
+              handledMsgs.add(env.id);
+              const sig = JSON.parse(env.message);
+
+              if (sig.type === 'rtc_join' && sig.viewerId && !hostPeersRef.current.has(sig.viewerId)) {
+                const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+                hostPeersRef.current.set(sig.viewerId, pc);
+                localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                await waitForIceComplete(pc);
+                if (pc.localDescription?.sdp) {
+                  fetch(`https://ntfy.sh/${rtcTopic}`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      type: 'rtc_offer',
+                      viewerId: sig.viewerId,
+                      sdp: pc.localDescription.sdp,
+                    }),
+                  }).catch(() => {});
+                }
+              } else if (sig.type === 'rtc_answer' && sig.viewerId && sig.sdp) {
+                const pc = hostPeersRef.current.get(sig.viewerId);
+                if (pc && pc.signalingState === 'have-local-offer') {
+                  await pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp });
+                }
+              }
+            } catch {
+              // ignore malformed signal
+            }
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      pollHost();
+      const timer = setInterval(pollHost, 2000);
+      return () => {
+        cancelled = true;
+        clearInterval(timer);
+        hostPeersRef.current.forEach((pc) => pc.close());
+        hostPeersRef.current.clear();
+      };
+    }
+
+    if (!isHost) {
+      setRtcStatus('connecting');
+      setRemoteStream(null);
+      fetch(`https://ntfy.sh/${rtcTopic}`, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'rtc_join', viewerId: myId }),
+      }).catch(() => {});
+
+      const pollViewer = async () => {
+        try {
+          const res = await fetch(`https://ntfy.sh/${rtcTopic}/json?poll=1&since=all`);
+          if (!res.ok || cancelled) return;
+          const text = await res.text();
+          if (!text.trim()) return;
+          for (const line of text.trim().split('\n')) {
+            try {
+              const env = JSON.parse(line);
+              if (env.event !== 'message' || !env.message || handledMsgs.has(env.id)) continue;
+              handledMsgs.add(env.id);
+              const sig = JSON.parse(env.message);
+
+              if (sig.type === 'rtc_offer' && sig.viewerId === myId && sig.sdp && !viewerPeerRef.current) {
+                const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+                viewerPeerRef.current = pc;
+                pc.ontrack = (ev) => {
+                  const stream = ev.streams?.[0] || new MediaStream([ev.track]);
+                  setRemoteStream(stream);
+                  setRtcStatus('connected');
+                };
+                await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                await waitForIceComplete(pc);
+                if (pc.localDescription?.sdp) {
+                  fetch(`https://ntfy.sh/${rtcTopic}`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      type: 'rtc_answer',
+                      viewerId: myId,
+                      sdp: pc.localDescription.sdp,
+                    }),
+                  }).catch(() => {});
+                }
+              }
+            } catch {
+              // ignore
+            }
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      pollViewer();
+      const timer = setInterval(pollViewer, 2000);
+      return () => {
+        cancelled = true;
+        clearInterval(timer);
+        if (viewerPeerRef.current) {
+          viewerPeerRef.current.close();
+          viewerPeerRef.current = null;
+        }
+        setRemoteStream(null);
+        setRtcStatus('idle');
+      };
+    }
+  }, [activeStream, currentUser, localStream]);
 
   // Real viewer heartbeat + real live chat polling for active stream
   useEffect(() => {
@@ -335,19 +491,22 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
               allow="autoplay; fullscreen; picture-in-picture"
               allowFullScreen
             />
-          ) : localStream && Platform.OS === 'web' ? (
+          ) : (localStream || remoteStream) && Platform.OS === 'web' ? (
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted={isHost}
+              controls={!isHost}
               style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#000' }}
             />
           ) : (
             <View style={styles.stagePlaceholder}>
               <Ionicons name="radio" size={40} color="#FF7A00" />
               <Text style={styles.stagePlaceholderTitle}>
-                {activeStream.hostDisplayName} is LIVE playing {activeStream.game}
+                {rtcStatus === 'connecting'
+                  ? `Connecting live video from ${activeStream.hostDisplayName}...`
+                  : `${activeStream.hostDisplayName} is LIVE playing ${activeStream.game}`}
               </Text>
               <Text style={styles.stagePlaceholderSub}>
                 Live chat and real viewer count are synced below.

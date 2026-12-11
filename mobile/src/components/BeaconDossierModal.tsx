@@ -249,40 +249,39 @@ export function BeaconDossierModal({
             </View>
           ) : (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-              {/* Coordinate & Author Strip */}
-              <View style={styles.metaStrip}>
-                <View style={styles.authorBox}>
-                  {beacon.author?.robloxAvatarUrl ? (
-                    <Image
-                      source={{ uri: beacon.author.robloxAvatarUrl }}
-                      style={styles.avatar}
-                    />
-                  ) : (
-                    <View style={[styles.avatarFallback, { borderColor: accent }]}>
-                      <Text style={[styles.avatarInitial, { color: accent }]}>
-                        {(beacon.author?.displayName || 'C')[0].toUpperCase()}
+              {/* LOBBY DROP CARD (game-style, not a social post) */}
+              <View style={styles.dropCard}>
+                <View style={styles.dropCardLeft}>
+                  <Text style={styles.dropLabel}>DROP ZONE</Text>
+                  <Text style={styles.dropPoi} numberOfLines={2}>
+                    {(beacon.sectorLabel || 'Custom Spot').toUpperCase()}
+                  </Text>
+                  <View style={styles.dropStatsRow}>
+                    <View style={styles.dropStat}>
+                      <Text style={styles.dropStatLbl}>GRID</Text>
+                      <Text style={styles.dropStatVal}>
+                        {(beacon.mapX * 100).toFixed(0)}-{(beacon.mapY * 100).toFixed(0)}
                       </Text>
                     </View>
-                  )}
-                  <View>
-                    <Text style={styles.authorName}>
-                      {beacon.author?.displayName || 'Unknown'} @{beacon.author?.callsign}
-                    </Text>
-                    <Text style={styles.authorSub}>
-                      {beacon.sectorLabel || 'Atlas Drop'} · {formatRelativeTime(beacon.createdAt)}
-                    </Text>
+                    <View style={styles.dropStat}>
+                      <Text style={styles.dropStatLbl}>SQUAD</Text>
+                      <Text style={styles.dropStatVal}>
+                        {beacon.squadMembers.length}/{beacon.squadMax}
+                      </Text>
+                    </View>
+                    <View style={styles.dropStat}>
+                      <Text style={styles.dropStatLbl}>LOCKED</Text>
+                      <Text style={styles.dropStatVal}>{formatRelativeTime(beacon.createdAt)}</Text>
+                    </View>
                   </View>
                 </View>
-
-                <View style={styles.coordTag}>
-                  <Text style={styles.coordText}>
-                    {(beacon.mapX * 100).toFixed(0)}·{(beacon.mapY * 100).toFixed(0)}
+                <View style={styles.hostChip}>
+                  <Text style={styles.hostChipLbl}>HOST</Text>
+                  <Text style={styles.hostChipName} numberOfLines={1}>
+                    {beacon.author?.epicName || beacon.author?.displayName || 'Unknown'}
                   </Text>
                 </View>
               </View>
-
-              {/* Brief */}
-              <Text style={styles.briefText}>{beacon.brief}</Text>
 
               {/* Real Uploaded Photo or Video */}
               {!!beacon.mediaUrl &&
@@ -475,43 +474,43 @@ export function BeaconDossierModal({
                 </View>
               )}
 
-              {/* Squad Slots Visualization */}
+              {/* LOBBY SLOTS (side-by-side like a game lobby) */}
               <View style={styles.sectionBox}>
-                <Text style={styles.sectionTitle}>
-                  SQUAD ROSTER ({beacon.squadMembers.length}/{beacon.squadMax})
-                </Text>
-                <View style={styles.squadGrid}>
+                <Text style={styles.sectionTitle}>LOBBY</Text>
+                <View style={styles.lobbyRow}>
                   {beacon.squadMembers.map((m, idx) => (
-                    <View key={m.userId} style={styles.squadSlotFilled}>
-                      <Text style={styles.slotIndex}>#{idx + 1}</Text>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.slotName}>{m.displayName}</Text>
-                        <Text style={styles.slotMeta}>
-                          @{m.callsign}
-                          {m.epicName ? ` · Epic: ${m.epicName}` : ''}
-                          {m.robloxUsername ? ` · RBX: ${m.robloxUsername}` : ''}
+                    <View key={m.userId} style={styles.lobbySlotFilled}>
+                      <Text style={styles.lobbySlotNum}>{idx + 1}</Text>
+                      <View style={styles.lobbyAvatar}>
+                        <Text style={styles.lobbyAvatarTxt}>
+                          {(m.epicName || m.displayName || '?')[0].toUpperCase()}
                         </Text>
                       </View>
+                      <Text style={styles.lobbyName} numberOfLines={1}>
+                        {m.epicName || m.displayName}
+                      </Text>
+                      <Text style={styles.lobbyRole}>{idx === 0 ? 'HOST' : 'READY'}</Text>
                     </View>
                   ))}
                   {Array.from({
                     length: Math.max(0, Math.min(4, beacon.squadMax - beacon.squadMembers.length)),
                   }).map((_, i) => (
-                    <View key={`open-${i}`} style={styles.squadSlotOpen}>
-                      <Text style={styles.slotOpenText}>OPEN SQUAD SLOT</Text>
+                    <View key={`open-${i}`} style={styles.lobbySlotOpen}>
+                      <Ionicons name="add" size={22} color="#38BDF8" />
+                      <Text style={styles.lobbyOpenTxt}>OPEN</Text>
                     </View>
                   ))}
                 </View>
               </View>
 
-              {/* Comments */}
+              {/* Squad Comms */}
               <View style={styles.sectionBox}>
                 <Text style={styles.sectionTitle}>
-                  COMMENTS ({transmissions.length})
+                  SQUAD COMMS ({transmissions.length})
                 </Text>
                 {transmissions.length === 0 ? (
                   <Text style={styles.emptyRadio}>
-                    No comments yet. Be the first to reply!
+                    Quiet so far. Drop a message for the squad.
                   </Text>
                 ) : (
                   <View style={{ gap: 8 }}>
@@ -654,10 +653,12 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   sheet: {
-    backgroundColor: '#111622',
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: '#0B1018',
+    borderRadius: 0,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+    borderTopWidth: 4,
+    borderTopColor: '#FF7A00',
     width: '100%',
     maxWidth: 580,
     alignSelf: 'center',
@@ -1060,6 +1061,82 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   declineText: { color: COLORS.danger, fontSize: 10, fontWeight: '900' },
+  dropCard: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 16,
+    backgroundColor: '#0A0E16',
+    borderLeftWidth: 4,
+    borderLeftColor: '#FF7A00',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+    transform: [{ skewX: '-2deg' }],
+  },
+  dropCardLeft: { flex: 1, gap: 6 },
+  dropLabel: { color: '#38BDF8', fontSize: 10, fontWeight: '900', letterSpacing: 1.6 },
+  dropPoi: {
+    color: '#FFFFFF',
+    fontSize: 26,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    letterSpacing: 0.5,
+  },
+  dropStatsRow: { flexDirection: 'row', gap: 18, marginTop: 4 },
+  dropStat: { gap: 1 },
+  dropStatLbl: { color: '#64748B', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  dropStatVal: { color: '#FF7A00', fontSize: 14, fontWeight: '900' },
+  hostChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FF7A00',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: 140,
+    transform: [{ skewX: '-8deg' }],
+  },
+  hostChipLbl: { color: '#05070A', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  hostChipName: { color: '#05070A', fontSize: 14, fontWeight: '900' },
+  lobbyRow: { flexDirection: 'row', gap: 8 },
+  lobbySlotFilled: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    gap: 6,
+    backgroundColor: '#131A26',
+    borderBottomWidth: 3,
+    borderBottomColor: '#FF7A00',
+  },
+  lobbySlotNum: { position: 'absolute', top: 4, left: 6, color: '#64748B', fontSize: 10, fontWeight: '900' },
+  lobbyAvatar: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#05070A',
+    borderWidth: 2,
+    borderColor: '#38BDF8',
+    transform: [{ rotate: '45deg' }],
+  },
+  lobbyAvatarTxt: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+    transform: [{ rotate: '-45deg' }],
+  },
+  lobbyName: { color: '#FFFFFF', fontSize: 12, fontWeight: '900', marginTop: 4, maxWidth: '100%' },
+  lobbyRole: { color: '#22C55E', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
+  lobbySlotOpen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    gap: 4,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    minHeight: 110,
+  },
+  lobbyOpenTxt: { color: '#38BDF8', fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   reportCard: {
     padding: 14,
     borderRadius: 14,

@@ -237,7 +237,7 @@ export function DropSpot3DModal({
             ctx.fillText(`DROP: ${picked.poiName.toUpperCase()}`, 44, outH - 36);
             ctx.fillStyle = '#38BDF8';
             ctx.font = 'bold 14px Arial';
-            ctx.fillText('3D RENDER RANGE SNAPSHOT · CAISTERPLAYZ', 44, outH - 18);
+            ctx.fillText('CAISTERPLAYZ', 44, outH - 18);
 
             resolve(canvas.toDataURL('image/jpeg', 0.85));
           };
@@ -286,7 +286,7 @@ export function DropSpot3DModal({
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.eyebrow}>3D EXAMPLE · RENDER RANGE VIEW</Text>
+              <Text style={styles.eyebrow}>3D VIEW</Text>
               <Text style={styles.title}>
                 {picked ? `Landing at ${picked.poiName}` : 'Tap Any Spot on the Map'}
               </Text>
@@ -300,7 +300,7 @@ export function DropSpot3DModal({
             {!picked ? (
               <>
                 <Text style={styles.hint}>
-                  Click the exact building or POI on the map to open the 3D render-range view.
+                  Tap the exact spot on the map where you want to land.
                 </Text>
                 <View style={styles.mapBox} onLayout={handleMapLayout}>
                   <Pressable onPress={handlePickSpot} style={{ width: mapSize, height: mapSize }}>
@@ -385,7 +385,7 @@ export function DropSpot3DModal({
                   <Ionicons name="locate" size={18} color="#FF7A00" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.nudgeLabel}>
-                      PRECISION CURSOR PAD · DRAG TO MOVE SPOT INCH BY INCH
+                      DRAG HERE TO MOVE YOUR SPOT
                     </Text>
                     <Text style={styles.cursorCoords}>
                       X: {(picked.mapX * 100).toFixed(2)} · Y: {(picked.mapY * 100).toFixed(2)}
@@ -446,7 +446,7 @@ export function DropSpot3DModal({
                 {capturedPhoto && (
                   <View style={styles.previewCard}>
                     <Text style={styles.previewLbl}>
-                      CAPTURED DROP PHOTO (IN-MEMORY · NO FILES SAVED)
+                      YOUR DROP PHOTO
                     </Text>
                     <Image
                       source={{ uri: capturedPhoto }}

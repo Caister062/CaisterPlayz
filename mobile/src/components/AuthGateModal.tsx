@@ -94,7 +94,7 @@ export function AuthGateModal({ visible, onClose, onAuthenticated }: Props) {
       onClose();
     } catch (err: unknown) {
       const e = err as { message?: string };
-      setError(e.message || 'Authentication error');
+      setError(e.message || 'Could not sign in. Try again.');
     } finally {
       setBusy(false);
     }
@@ -206,13 +206,13 @@ export function AuthGateModal({ visible, onClose, onAuthenticated }: Props) {
                 />
 
                 <View style={styles.optionalBox}>
-                  <Text style={styles.optionalTitle}>LINK REAL GAME PROFILES (OPTIONAL)</Text>
+                  <Text style={styles.optionalTitle}>GAME ACCOUNTS (OPTIONAL)</Text>
                   <Text style={styles.label}>Epic Games / Fortnite Display Name</Text>
                   <TextInput
                     style={styles.input}
                     value={epicName}
                     onChangeText={setEpicName}
-                    placeholder="Your real Epic display name"
+                    placeholder="Your Fortnite name"
                     placeholderTextColor={COLORS.textDim}
                   />
                   <Text style={styles.label}>

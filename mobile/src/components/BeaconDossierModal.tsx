@@ -182,7 +182,7 @@ export function BeaconDossierModal({
     try {
       await api.report('beacon', beacon.id, selectedReportReason);
       setReportMenuOpen(false);
-      setStatusMsg(`Report submitted (${selectedReportReason}). Thank you for keeping CaisterPlayz safe.`);
+      setStatusMsg(`Report submitted (${selectedReportReason}). Thanks for letting us know.`);
       setSelectedReportReason(null);
     } catch (err: unknown) {
       setStatusMsg((err as Error).message);
@@ -230,7 +230,7 @@ export function BeaconDossierModal({
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: meta.color }]}>
-                {beacon ? `${beacon.realm.toUpperCase()} · ${meta.label.toUpperCase()}` : 'LOADING DOSSIER'}
+                {beacon ? `${beacon.realm.toUpperCase()} · ${meta.label.toUpperCase()}` : 'LOADING'}
               </Text>
               <Text style={styles.title} numberOfLines={2}>
                 {beacon?.title
@@ -258,7 +258,7 @@ export function BeaconDossierModal({
                   </Text>
                   <View style={styles.dropStatsRow}>
                     <View style={styles.dropStat}>
-                      <Text style={styles.dropStatLbl}>GRID</Text>
+                      <Text style={styles.dropStatLbl}>SPOT</Text>
                       <Text style={styles.dropStatVal}>
                         {(beacon.mapX * 100).toFixed(0)}-{(beacon.mapY * 100).toFixed(0)}
                       </Text>
@@ -270,7 +270,7 @@ export function BeaconDossierModal({
                       </Text>
                     </View>
                     <View style={styles.dropStat}>
-                      <Text style={styles.dropStatLbl}>LOCKED</Text>
+                      <Text style={styles.dropStatLbl}>POSTED</Text>
                       <Text style={styles.dropStatVal}>{formatRelativeTime(beacon.createdAt)}</Text>
                     </View>
                   </View>
@@ -323,7 +323,7 @@ export function BeaconDossierModal({
                     <View style={{ flex: 1, gap: 4 }}>
                       {!!beacon.fortnite.cosmeticName && (
                         <>
-                          <Text style={styles.gameCardEyebrow}>FORTNITE LOADOUT PIN</Text>
+                          <Text style={styles.gameCardEyebrow}>FORTNITE SKIN</Text>
                           <Text style={styles.gameCardTitle}>{beacon.fortnite.cosmeticName}</Text>
                           <Text style={styles.gameCardSub}>{beacon.fortnite.cosmeticRarity}</Text>
                         </>
@@ -370,7 +370,7 @@ export function BeaconDossierModal({
                     </View>
                     <Pressable onPress={handleLaunchRoblox} style={styles.launchRbxBtn}>
                       <Ionicons name="play" size={15} color="#FFF" />
-                      <Text style={styles.launchRbxText}>LAUNCH LIVE IN ROBLOX</Text>
+                      <Text style={styles.launchRbxText}>PLAY IN ROBLOX</Text>
                     </Pressable>
                   </View>
                 </View>

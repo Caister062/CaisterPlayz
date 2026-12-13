@@ -128,14 +128,14 @@ export function CommandProfileScreen({
       onUserUpdated(null);
     };
     if (Platform.OS === 'web') {
-      if (window.confirm('Permanently delete your CaisterPlayz account and all deployed beacons?')) {
+      if (window.confirm('Permanently delete your CaisterPlayz account and all your posts?')) {
         runDelete();
       }
       return;
     }
     Alert.alert(
       'Delete Account',
-      'This permanently deletes your CaisterPlayz account and all your deployed beacons.',
+      'This permanently deletes your CaisterPlayz account and all your posts.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete Forever', style: 'destructive', onPress: runDelete },
@@ -236,7 +236,7 @@ export function CommandProfileScreen({
             <View style={styles.statsStrip}>
               <View style={styles.statBox}>
                 <Text style={styles.statNum}>{myBeacons.length}</Text>
-                <Text style={styles.statLbl}>MY BEACONS</Text>
+                <Text style={styles.statLbl}>MY POSTS</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={styles.statNum}>{joinedBeacons.length}</Text>
@@ -247,7 +247,7 @@ export function CommandProfileScreen({
 
           {/* Live Profile & Game Account Linking */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>LINKED REAL GAME PROFILES</Text>
+            <Text style={styles.cardTitle}>GAME ACCOUNTS</Text>
 
             <Text style={styles.label}>Display Name</Text>
             <TextInput
@@ -262,7 +262,7 @@ export function CommandProfileScreen({
               style={styles.input}
               value={epicName}
               onChangeText={setEpicName}
-              placeholder="Your real Epic Display Name"
+              placeholder="Your Fortnite name"
               placeholderTextColor={COLORS.textDim}
             />
 
@@ -278,7 +278,7 @@ export function CommandProfileScreen({
               autoCapitalize="none"
             />
 
-            <Text style={styles.label}>Tactical Bio</Text>
+            <Text style={styles.label}>Bio</Text>
             <TextInput
               style={styles.input}
               value={bio}
@@ -293,7 +293,7 @@ export function CommandProfileScreen({
               {saving ? (
                 <ActivityIndicator color="#060A11" />
               ) : (
-                <Text style={styles.primaryBtnText}>SAVE & VERIFY PROFILE</Text>
+                <Text style={styles.primaryBtnText}>SAVE PROFILE</Text>
               )}
             </Pressable>
           </View>
@@ -303,7 +303,7 @@ export function CommandProfileScreen({
             <Text style={styles.cardTitle}>MY ACTIVE BEACONS ({myBeacons.length})</Text>
             {myBeacons.length === 0 ? (
               <Text style={styles.muted}>
-                You haven't deployed any beacons yet. Tap the Atlas map to drop your first!
+                You haven't posted a landing spot yet. Tap the map to post your first one!
               </Text>
             ) : (
               myBeacons.map((b) => (

@@ -539,7 +539,7 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
                   : `${activeStream.hostDisplayName} is LIVE playing ${activeStream.game}`}
               </Text>
               <Text style={styles.stagePlaceholderSub}>
-                Live chat and real viewer count are synced below.
+                Chat with everyone watching below.
               </Text>
             </View>
           )}
@@ -622,7 +622,7 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
         </View>
 
         <View style={{ flex: 1, alignItems: 'flex-end', gap: 8 }}>
-          <Text style={styles.pageEyebrow}>REAL VIEWERS · REAL LIVE CHAT</Text>
+          <Text style={styles.pageEyebrow}>WATCH & CHAT</Text>
           <Text style={styles.pageTitle}>CaisterPlayz Live</Text>
           <Pressable
             onPress={() => {
@@ -667,7 +667,7 @@ export function LiveStreamScreen({ currentUser, onRequireAuth }: Props) {
             style={styles.input}
             value={youtubeUrl}
             onChangeText={setYoutubeUrl}
-            placeholder="Optional: YouTube Live link (so viewers watch your HD stream)"
+            placeholder="Optional: your YouTube Live link"
             placeholderTextColor={COLORS.textDim}
             autoCapitalize="none"
           />

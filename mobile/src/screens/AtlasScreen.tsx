@@ -213,7 +213,7 @@ export function AtlasScreen({
           style={({ pressed }) => [styles.btn3D, pressed && { opacity: 0.85 }]}
         >
           <Ionicons name="cube-outline" size={18} color="#05070A" />
-          <Text style={styles.btn3DText}>3D EXAMPLE — PICK EXACT DROP SPOT</Text>
+          <Text style={styles.btn3DText}>PICK YOUR DROP SPOT IN 3D</Text>
         </Pressable>
       </View>
 

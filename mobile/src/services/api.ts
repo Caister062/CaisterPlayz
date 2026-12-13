@@ -241,6 +241,20 @@ async function fetchRobloxMedia(universeIds: number[]) {
 
 const GLOBAL_SYNC_TOPIC = 'caisterplayz_global_beacons_v1';
 let lastGlobalSyncAt = 0;
+let lastPresencePingAt = 0;
+let onlinePlayersCount = 1;
+const clientSessionId = 'p_' + Math.random().toString(36).slice(2, 10);
+
+function pingGlobalPresence(): void {
+  const now = Date.now();
+  if (now - lastPresencePingAt < 25_000) return;
+  lastPresencePingAt = now;
+  publishGlobalEvent({
+    type: 'player_ping',
+    sessionId: currentUserId || clientSessionId,
+    ts: now,
+  });
+}
 
 function stripHeavyMedia(beacon: Beacon): Beacon {
   return {
@@ -258,6 +272,7 @@ function publishGlobalEvent(event: Record<string, unknown>): void {
 }
 
 async function syncGlobalBeacons(db: LocalDb): Promise<void> {
+  pingGlobalPresence();
   const now = Date.now();
   if (now - lastGlobalSyncAt < 3000) return;
   lastGlobalSyncAt = now;
@@ -270,12 +285,17 @@ async function syncGlobalBeacons(db: LocalDb): Promise<void> {
     if (!text.trim()) return;
     const lines = text.trim().split('\n');
     let changed = false;
+    const activePlayers = new Set<string>([currentUserId || clientSessionId]);
     for (const line of lines) {
       try {
         const envelope = JSON.parse(line);
         if (envelope.event !== 'message' || !envelope.message) continue;
         const payload = JSON.parse(envelope.message);
-        if (payload.type === 'upsert_beacon' && payload.beacon?.id) {
+        if (payload.type === 'player_ping' && payload.sessionId) {
+          if (now - Number(payload.ts || 0) < 90_000) {
+            activePlayers.add(String(payload.sessionId));
+          }
+        } else if (payload.type === 'upsert_beacon' && payload.beacon?.id) {
           const remote: Beacon = payload.beacon;
           const idx = db.beacons.findIndex((b) => b.id === remote.id);
           if (idx >= 0) {
@@ -304,11 +324,27 @@ async function syncGlobalBeacons(db: LocalDb): Promise<void> {
           );
           db.joinRequests = [...list, req];
           changed = true;
+        } else if (payload.type === 'transmission' && payload.tx?.id) {
+          const tx: Transmission = payload.tx;
+          if (!db.transmissions.some((t) => t.id === tx.id)) {
+            db.transmissions.push(tx);
+            changed = true;
+          }
+        } else if (payload.type === 'flare' && payload.beaconId && Array.isArray(payload.flares)) {
+          db.flares[payload.beaconId] = payload.flares;
+          changed = true;
+        } else if (payload.type === 'notification' && payload.notif?.id) {
+          const notif: UserNotification = payload.notif;
+          if (!(db.notifications || []).some((n) => n.id === notif.id)) {
+            db.notifications = [notif, ...(db.notifications || [])];
+            changed = true;
+          }
         }
       } catch {
         // ignore malformed line
       }
     }
+    onlinePlayersCount = Math.max(1, activePlayers.size);
     if (changed) {
       db.beacons.sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -328,7 +364,7 @@ export const api = {
       service: 'CaisterPlayz Live',
       mode: 'real-data-only',
       uptimeSeconds: 1,
-      connectedLiveClients: 1,
+      connectedLiveClients: onlinePlayersCount,
       stats: {
         users: db.users.length,
         totalBeacons: db.beacons.length,
@@ -717,6 +753,7 @@ export const api = {
       ? list.filter((x) => x !== currentUserId)
       : [...list, currentUserId];
     await saveDb(db);
+    publishGlobalEvent({ type: 'flare', beaconId: id, flares: db.flares[id] });
     return { beacon: hydrateBeacon(found, db, currentUserId) };
   },
 
@@ -864,6 +901,9 @@ export const api = {
     await saveDb(db);
     publishGlobalEvent({ type: 'upsert_beacon', beacon: stripHeavyMedia(beacon) });
     publishGlobalEvent({ type: 'join_request', request: req });
+    if (db.notifications?.[0]) {
+      publishGlobalEvent({ type: 'notification', notif: db.notifications[0] });
+    }
     return {
       beacon: hydrateBeacon(beacon, db, currentUserId),
       request: req,
@@ -906,6 +946,7 @@ export const api = {
     };
     db.transmissions.push(tx);
     await saveDb(db);
+    publishGlobalEvent({ type: 'transmission', tx });
     return { transmission: tx };
   },
 
